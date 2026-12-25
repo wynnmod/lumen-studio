@@ -2,9 +2,10 @@
 
 面向 Panasonic LUMIX S5M2 V3.7 / Lumen Core ABI 生态的浏览器端工作台原型，涵盖 **LumenCore 版本探测**、**按 ABI 自动匹配并通过网页/USB 写入插件**、**SD 卡插件与 `LIST.TXT` 管理**、**SD 卡固件版本核验与写卡**，以及 **`.LMD` 内嵌元数据规范（`LMET` v1）与实时二进制解析器**。
 
-## 本地预览
+## 在线访问与本地预览
 
-在仓库根目录启动静态服务，打开 `http://127.0.0.1:4174/`：
+- **在线 GitHub Pages**：https://wynnmod.github.io/lumen-studio/（独立公开仓库 `wynnmod/lumen-studio`，HTTPS 原生支持 File System Access API 与 WebSerial）
+- **本地预览**：在仓库根目录启动静态服务，打开 `http://127.0.0.1:4174/`：
 
 ```sh
 python3 -m http.server 4174 --bind 127.0.0.1 --directory docs/01-specs/marketplace
