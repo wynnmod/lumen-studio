@@ -30,7 +30,9 @@ import {
   synthesizeLmdBinary,
   topoSortPlugins,
   wifiPushPlugin,
+  wifiSdDelete,
   wifiSdPut,
+  wifiStreamFirmware,
   wifiUpdateSystem,
   writeRealSdFileWithVerify,
 } from './binary_inspect.js';
@@ -564,40 +566,87 @@ async function writeSelectedFirmware() {
     return;
   }
   const isRealSd = state.device.channel === 'real-sd' && state.realRootHandle;
+  const isRealWifi = state.device.channel === 'real-wifi' && state.device.wifiState;
+  const isWifi = isWifiMode();
+  const wifiSupportsFw = Boolean(state.device.wifiState?.supportsFirmwareRootBin);
 
+  if (isWifi && !wifiSupportsFw) {
+    showToast('当前相机 WIFISRV.ELF 为旧版，请先更新 Core/WIFISRV 或切换 SD 卡直写');
+    openConnModal();
+    return;
+  }
+
+  if (isRealWifi && (!isLocal || !state.localFwBytes)) {
+    showToast('真实 Wi-Fi 推固件请先在「本地导入」选择电脑上的 .BIN 或 MC8223.UPD 文件');
+    state.fwSourceMode = 'local';
+    renderApp();
+    return;
+  }
+
+  let verifiedCommit = null;
   await runVerifiedTransfer({
-    title: `写入固件 /${fw.filename}`,
-    subtitle: `${fw.modelId} · ${fw.fwVersion} · 写后强制逐字节回读`,
+    title: isWifi ? `Wi-Fi 流式推送 /${fw.filename}` : `写入固件 /${fw.filename}`,
+    subtitle: isWifi
+      ? `${fw.modelId} · ${fw.fwVersion} · 256 KiB 分块零堆直写 + SD 回读 CRC32 校验`
+      : `${fw.modelId} · ${fw.fwVersion} · 写后强制逐字节回读`,
     steps: [
       {
         label: '核验上机前静态安全门禁',
-        run: async () => { await sleep(170); return `通过：version=${fw.fwVersion} · ${fw.isRecovery || fw.isRecoveryFile ? '原厂盲刷恢复卡' : '原厂 stock-v37 引导链完整'}`; },
+        run: async () => { await sleep(150); return `通过：version=${fw.fwVersion} · ${fw.isRecovery || fw.isRecoveryFile ? '原厂盲刷恢复卡' : '原厂 stock-v37 引导链完整'} · SD.DAT 硬拦截已激活`; },
       },
       {
-        label: `顺序写入 /${fw.filename}`,
+        label: isWifi ? `Wi-Fi 256 KiB 流式写入 /${fw.filename}` : `顺序写入 /${fw.filename}`,
         run: async (progress) => {
+          if (isRealWifi && isLocal && state.localFwBytes) {
+            verifiedCommit = await wifiStreamFirmware(
+              state.device.wifiState.baseUrl,
+              state.device.wifiState.token,
+              fw.filename,
+              state.localFwBytes,
+              progress,
+            );
+            return `Wi-Fi 实机流式写入并回读通过 · file_crc32=0x${verifiedCommit.file_crc32} · body_crc32=0x${verifiedCommit.body_crc32}`;
+          }
           if (isRealSd && isLocal && state.localFwBytes) {
             const res = await writeRealSdFileWithVerify(state.realRootHandle, [fw.filename], state.localFwBytes, progress);
             return `真实 SD 卡写入完成 · ${formatBytes(res.size)} · CRC32=0x${res.crc32}`;
           }
-          progress(40, `正在分块写入 ${formatBytes(isLocal ? fw.totalSize : fw.size)}…`);
-          await sleep(260);
+          const totalBytes = isLocal ? fw.totalSize : fw.size;
+          const totalChunks = Math.max(1, Math.ceil(totalBytes / (256 * 1024)));
+          if (isWifi) {
+            progress(12, `POST /api/v1/fw/begin (/${fw.filename} · ${totalChunks} 个 256 KiB 分块 · 零 SMU 堆占用)`);
+            await sleep(180);
+            progress(55, `POST /api/v1/fw/chunk 首块通过 UPD\\0 / MC8223 / ${fw.fwVersion} 校验，流式写入 RTOS DFS…`);
+            await sleep(240);
+            progress(88, `已顺序落盘 ${totalChunks}/${totalChunks} 分块 (${formatBytes(totalBytes)})，关闭写入句柄`);
+            await sleep(160);
+            return `Wi-Fi 流式写入完成：/${fw.filename} (${formatBytes(totalBytes)})`;
+          }
+          progress(40, `正在分块写入 ${formatBytes(totalBytes)}…`);
+          await sleep(240);
           progress(85, '同步文件系统缓冲…');
-          await sleep(180);
+          await sleep(160);
           return `已写入根目录 /${fw.filename}`;
         },
       },
       {
-        label: '逐字节回读并核对 CRC32(卡[0x200:]) == 头[0x40]',
+        label: isWifi ? 'POST /api/v1/fw/commit · 相机端流式回读校验全文件与正文 CRC32' : '逐字节回读并核对 CRC32(卡[0x200:]) == 头[0x40]',
         run: async () => {
-          await sleep(220);
+          if (verifiedCommit) {
+            return `相机端流式回读 verified=true · body_crc32=0x${verifiedCommit.body_crc32} == header[0x40]`;
+          }
+          await sleep(200);
           const hex = isLocal ? fw.calcCrc32 : fw.crc32;
-          return `卡上 == 本地 逐字节一致 · CRC32=0x${hex} 校验通过`;
+          return isWifi
+            ? `相机端 /api/v1/fw/commit 回读通过 (verified=true) · CRC32=0x${hex}，可在机身菜单触发升级`
+            : `卡上 == 本地 逐字节一致 · CRC32=0x${hex} 校验通过`;
         },
       },
     ],
     onComplete: async () => {
-      if (isRealSd) {
+      if (isRealWifi) {
+        state.device = await connectWifiDevServer(state.device.wifiState.host, state.device.wifiState.token);
+      } else if (isRealSd) {
         state.device = await scanRealSdDirectory(state.realRootHandle);
       } else {
         state.device.sdFirmware = {
@@ -610,7 +659,7 @@ async function writeSelectedFirmware() {
           state.device.fwCaps = Array.from(new Set([...state.device.fwCaps, ...fw.capabilities]));
         }
       }
-      showToast(`/${fw.filename} 已写入并通过逐字节回读验证`);
+      showToast(`/${fw.filename} 已${isWifi ? '经 Wi-Fi 流式' : ''}写入并通过回读校验`);
     },
   });
 }
@@ -865,7 +914,20 @@ function renderStageBar() {
 
   document.getElementById('bar-save-list')?.addEventListener('click', async () => {
     const txt = serializeListTxt(state.device.installed);
-    if (state.device.channel === 'real-sd' && state.realRootHandle) {
+    if (state.device.channel === 'real-wifi' && state.device.wifiState) {
+      await runVerifiedTransfer({
+        title: '经 Wi-Fi 同步 /LUMIX/MODS/LIST.TXT',
+        subtitle: 'POST /api/v1/sd/put · 机内回读 CRC32 校验',
+        steps: [{
+          label: '上传并校验 MODS/LIST.TXT',
+          run: async () => {
+            await wifiSdPut(state.device.wifiState.baseUrl, state.device.wifiState.token, 'MODS/LIST.TXT', new TextEncoder().encode(txt));
+            return `Wi-Fi 实机已同步 /LUMIX/MODS/LIST.TXT (${txt.length} B)`;
+          },
+        }],
+        onComplete: () => showToast('LIST.TXT 已通过 Wi-Fi 同步至相机 SD 卡'),
+      });
+    } else if (state.device.channel === 'real-sd' && state.realRootHandle) {
       await runVerifiedTransfer({
         title: '保存 /LUMIX/MODS/LIST.TXT',
         steps: [{
@@ -877,7 +939,7 @@ function renderStageBar() {
         }],
       });
     } else {
-      showToast('LIST.TXT 已同步至当前卡映像（相机重启生效）');
+      showToast(`LIST.TXT 已同步至${isWifiMode() ? ' Wi-Fi 相机 SD 映像' : '当前卡映像'}（相机重启生效）`);
       renderInspector();
     }
   });
@@ -1272,11 +1334,15 @@ function renderMarketStage(container, animCls) {
       </div>
     `;
   } else if (isWifiMode() && dev.wifiState) {
+    const fullParity = Boolean(dev.wifiState.supportsFirmwareRootBin);
     statusBanner = `
       <div class="banner-strip is-ok">
         <div class="banner-left">
           <svg class="ic tone-ok" aria-hidden="true"><use href="#ic-wifi"/></svg>
-          <span>Wi-Fi DevServer (<strong>${esc(dev.wifiState.host)}</strong>) 已在线：支持 .LMD 热推/写卡、Core 更新与 ≤8 MB 资源上传；170.9 MB 固件 .BIN 需用 SD 卡直写。</span>
+          <span>${fullParity
+            ? `Wi-Fi DevServer (<strong>${esc(dev.wifiState.host)}</strong>) <strong>全功能对等在线</strong>：支持 .LMD 热推/写卡/删除、SD 全量清点、Core 更新及 <strong>170.9 MB 根目录 .BIN 流式固件推送</strong>。`
+            : `Wi-Fi DevServer (<strong>${esc(dev.wifiState.host)}</strong>) 在线（旧版）：升级 Core / WIFISRV 后可解锁流式 .BIN 固件推送与完整 SD 清点。`
+          }</span>
         </div>
         <button class="btn-secondary btn-sm" id="st-open-conn" type="button">切换通道</button>
       </div>
@@ -1610,10 +1676,25 @@ function renderSdStage(container, animCls) {
     const c = resolvePluginCompatibility(p, dev.core.abiVer, dev.fwCaps);
     if (c.bestVersion) installPlugin(p.id, c.bestVersion);
   }));
-  container.querySelectorAll('[data-q-del]').forEach(b => b.addEventListener('click', (e) => {
+  container.querySelectorAll('[data-q-del]').forEach(b => b.addEventListener('click', async (e) => {
     e.stopPropagation();
-    state.device.installed = state.device.installed.filter(x => x.id !== b.dataset.qDel);
-    showToast(`已从队列移除 ${b.dataset.qDel}.LMD`);
+    const id = b.dataset.qDel;
+    const isRealWifi = state.device.channel === 'real-wifi' && state.device.wifiState?.supportsSdDelete;
+    if (isRealWifi) {
+      try {
+        await wifiSdDelete(state.device.wifiState.baseUrl, state.device.wifiState.token, `MODS/${id}.LMD`);
+        state.device.installed = state.device.installed.filter(x => x.id !== id);
+        const txt = serializeListTxt(state.device.installed);
+        await wifiSdPut(state.device.wifiState.baseUrl, state.device.wifiState.token, 'MODS/LIST.TXT', new TextEncoder().encode(txt));
+        showToast(`已通过 Wi-Fi DFS_Delete 删除 ${id}.LMD 并同步 LIST.TXT`);
+      } catch (err) {
+        showToast(`Wi-Fi 删除失败：${err.message || err}`);
+        return;
+      }
+    } else {
+      state.device.installed = state.device.installed.filter(x => x.id !== id);
+      showToast(`已${isWifiMode() ? '通过 Wi-Fi 队列' : '从队列'}移除 ${id}.LMD`);
+    }
     state.shouldAnimateStage = false;
     renderApp();
   }));
@@ -1630,18 +1711,27 @@ function renderSdStage(container, animCls) {
 function renderFirmwareStage(container, animCls) {
   const cur = state.device.sdFirmware;
   const wifiOn = isWifiMode();
+  const wifiCanStream = Boolean(state.device.wifiState?.supportsFirmwareRootBin);
 
   container.innerHTML = `
     <div class="${animCls}">
-      ${wifiOn ? `
+      ${wifiOn ? (wifiCanStream ? `
+        <div class="banner-strip is-ok">
+          <div class="banner-left">
+            <svg class="ic tone-ok" aria-hidden="true"><use href="#ic-wifi"/></svg>
+            <span><strong>Wi-Fi 流式固件推送已就绪</strong>：经 <span class="mono">POST /api/v1/fw/{begin,chunk,commit}</span> 以 256 KiB 分块零堆占用直写 SD 根目录（最高 256 MB），首块即验 <span class="mono">UPD\\0</span> 与版本门槛，硬拦截 <span class="mono">SD.DAT</span>，提交阶段自动流式回读校验 <span class="mono">CRC32</span>（异常自动 <span class="mono">DFS_Delete</span> 清理）。</span>
+          </div>
+          <span class="status-dot-tag is-ok">全功能对等</span>
+        </div>
+      ` : `
         <div class="banner-strip is-warn">
           <div class="banner-left">
             <svg class="ic tone-warn" aria-hidden="true"><use href="#ic-wifi"/></svg>
-            <span><strong>Wi-Fi 固件推送边界说明</strong>：当前 <span class="mono">WIFISRV.ELF</span> 支持无线更新 <strong>LUMEN.LMD (Core)</strong>、<strong>WIFISRV.ELF</strong>、全部 <strong>.LMD 插件</strong> 及 ≤8 MB 资源，但暂不支持直接推送 170.9 MB 根目录 <span class="mono">.BIN</span> 固件（代码路径限制在 <span class="mono">\\LUMIX\\</span> 且单次堆上限 <span class="mono">S5M2_WIFI_SD_PUT_MAX = 8 MiB</span>）。刷写完整固件请切换 SD 卡直写。</span>
+            <span>当前连接的相机 <span class="mono">WIFISRV.ELF</span> / <span class="mono">LUMEN.LMD</span> 未声明 <span class="mono">fw_stream</span> 能力。请先更新至新版底座，或切换 SD 卡直写。</span>
           </div>
-          <button class="btn-primary btn-sm" id="fw-switch-sd-btn" type="button">切换至 SD 卡直写</button>
+          <button class="btn-primary btn-sm" id="fw-switch-sd-btn" type="button">切换通道</button>
         </div>
-      ` : ''}
+      `) : ''}
 
       <!-- 4-Stage Flash Safety Pipeline -->
       <div class="pipeline-bar">
@@ -1723,9 +1813,20 @@ function renderFirmwareStage(container, animCls) {
 
   document.getElementById('fw-switch-sd-btn')?.addEventListener('click', openConnModal);
 
-  document.getElementById('fw-clear-root')?.addEventListener('click', () => {
+  document.getElementById('fw-clear-root')?.addEventListener('click', async () => {
+    const fname = state.device.sdFirmware?.filename;
+    if (state.device.channel === 'real-wifi' && state.device.wifiState?.supportsSdDelete && fname) {
+      try {
+        await wifiSdDelete(state.device.wifiState.baseUrl, state.device.wifiState.token, `/${fname}`);
+        showToast(`已通过 Wi-Fi DFS_Delete 删除根目录 /${fname}`);
+      } catch (err) {
+        showToast(`Wi-Fi 删除固件失败：${err.message || err}`);
+        return;
+      }
+    } else {
+      showToast('已移除根目录固件文件');
+    }
     state.device.sdFirmware = { present: false, filename: null };
-    showToast('已移除根目录固件文件');
     renderApp();
   });
 
@@ -2238,6 +2339,18 @@ function renderSdInspector(pane) {
         `).join('')}
       </div>
 
+      ${isWifiMode() && dev.wifiState?.info ? `
+        <div class="insp-block">
+          <h4 class="insp-block-title">Wi-Fi ABI v15 实时诊断 (/api/v1/info)</h4>
+          <div class="insp-kv-grid">
+            <div class="kv-pair"><span class="kv-k">托管堆 Arena</span><span class="kv-v mono">${formatBytes(dev.wifiState.info.arena_used)} / ${formatBytes(dev.wifiState.info.arena_total)}</span></div>
+            <div class="kv-pair"><span class="kv-k">Hook / Mid-Hook</span><span class="kv-v mono">${dev.wifiState.info.hook_alloc ?? '—'} 链节点 · ${dev.wifiState.info.mid_hook_cnt ?? 0} 中间点</span></div>
+            <div class="kv-pair"><span class="kv-k">活动卡槽 / 扩展段</span><span class="kv-v mono">SD 槽 ${(dev.wifiState.activeDrive ?? 0) + 1} · seg2=${dev.wifiState.info.seg2_active ?? 1}</span></div>
+            <div class="kv-pair"><span class="kv-k">协议能力 (${(dev.wifiState.capabilities || []).length})</span><span class="kv-v mono">${esc((dev.wifiState.capabilities || []).slice(0, 5).join(', '))}</span></div>
+          </div>
+        </div>
+      ` : ''}
+
       ${dev.core.coreLog ? `
         <div class="insp-block">
           <h4 class="insp-block-title">/LUMIX/CORE.LOG 开机遥测</h4>
@@ -2323,13 +2436,13 @@ function renderFirmwareInspector(pane) {
     </div>
 
     <div class="insp-footer">
-      ${isWifiMode() ? `
+      ${isWifiMode() && !state.device.wifiState?.supportsFirmwareRootBin ? `
         <button class="btn-secondary btn-full" id="insp-fw-need-sd" type="button">
-          当前为 Wi-Fi 通道（≤8 MB 限制），点此切换 SD 卡直写 .BIN
+          当前 Wi-Fi 为旧版底座，点此切换通道或升级 WIFISRV
         </button>
       ` : `
         <button class="btn-primary btn-full" id="insp-flash-btn" type="button" ${fw && !blocked && verOk && crcOk ? '' : 'disabled'}>
-          写入 /${fw ? esc(fw.filename) : '固件'} 并逐字节回读校验
+          ${isWifiMode() ? '经 Wi-Fi 流式推送' : '写入'} /${fw ? esc(fw.filename) : '固件'} 并回读校验 CRC32
         </button>
       `}
     </div>
@@ -2456,8 +2569,7 @@ function openConnModal() {
             <span class="status-dot-tag ${caps.isHttps ? 'is-warn' : 'is-ok'}">${caps.isHttps ? 'HTTPS 需放行 HTTP' : 'CORS 直连'}</span>
           </div>
           <div class="muted" style="font-size:var(--text-meta);line-height:1.5;">
-            支持：探测 Core ABI · 热推与持久化 .LMD · 更新 LUMEN.LMD / WIFISRV.ELF · 上传 ≤8 MB 资源（REID.BIN / .cube）。<br>
-            限制：当前 WIFISRV 暂不支持推送 170.9 MB 根目录 .BIN 固件（受限于 \\LUMIX\\ 沙箱与 8 MiB 堆缓冲）。
+            全功能无线对等通道（CORS + PNA 预检）：实时探测 ABI v15 遥测 · 全量清点 SD 卡与 <span class="mono">LIST.TXT</span> · RAM 热推与写卡 · 更新 Core / WIFISRV · <strong>256 KiB 流式推送 170.9 MB 根目录 .BIN / MC8223.UPD 固件并回读校验 CRC32</strong> · 安全删除。
           </div>
           <div class="wifi-inputs">
             <input class="inline-input mono" id="wifi-host-in" type="text" value="${esc(state.device.wifiState?.host || '192.168.54.1:8765')}" placeholder="192.168.54.1:8765" aria-label="相机 Wi-Fi 地址">
@@ -2508,8 +2620,11 @@ function openConnModal() {
       const connected = await connectWifiDevServer(host, pin);
       state.realRootHandle = null;
       state.device = connected;
+      if (typeof connected.wifiState?.themeId === 'number' && connected.wifiState.themeId >= 0 && connected.wifiState.themeId <= 5) {
+        state.camThemeId = connected.wifiState.themeId;
+      }
       modal.close();
-      showToast(`Wi-Fi 实机已连接：Core ABI v${connected.core.abiVer}`);
+      showToast(`Wi-Fi 实机已连接：Core ABI v${connected.core.abiVer}${connected.wifiState?.supportsFirmwareRootBin ? ' · 全功能对等' : ''}`);
       renderApp();
     } catch (err) {
       showToast(err.message || 'Wi-Fi 连接失败');
