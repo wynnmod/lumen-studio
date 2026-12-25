@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f4f2">
+  <title>Lumen Studio · 相机插件市场与 SD 固件工作台</title>
+  <link rel="icon" href="iris.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="ic-iris" viewBox="0 0 36 36">
+      <path id="iris-blade" stroke="var(--surface)" stroke-width="1.5" stroke-linejoin="round" fill="currentColor" d="M2.18 11.76A17 17 0 0 1 15.48 1.19L21.6 11.76Z"/>
+      <use href="#iris-blade" transform="rotate(60 18 18)"/>
+      <use href="#iris-blade" transform="rotate(120 18 18)"/>
+      <use href="#iris-blade" transform="rotate(180 18 18)"/>
+      <use href="#iris-blade" transform="rotate(240 18 18)"/>
+      <use href="#iris-blade" transform="rotate(300 18 18)"/>
+    </symbol>
+    <symbol id="ic-usb" viewBox="0 0 24 24">
+      <path d="M12 3v14m0-14-3 3m3-3 3 3M6 10v2.5A2.5 2.5 0 0 0 8.5 15H12m6-4v1.5A2.5 2.5 0 0 1 15.5 15H12"/>
+      <circle cx="6" cy="9" r="1.5"/><rect x="16.5" y="7.5" width="3" height="3" rx=".5"/><circle cx="12" cy="19" r="2"/>
+    </symbol>
+    <symbol id="ic-card" viewBox="0 0 24 24">
+      <path d="M19 20.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20.5V7.5L9.5 3h8A1.5 1.5 0 0 1 19 4.5ZM10 6.5v3m3-3v3m3-3v3"/>
+    </symbol>
+    <symbol id="ic-theme" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.2 4.2"/>
+    </symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.5 4.5 9.5-10"/>
+    </symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24">
+      <path d="M12 3 2.5 19.5h19L12 3Zm0 6.5v4.5m0 3h.01"/>
+    </symbol>
+    <symbol id="ic-close" viewBox="0 0 24 24">
+      <path d="m6 6 12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="ic-upload" viewBox="0 0 24 24">
+      <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+    </symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24">
+      <path d="M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+    </symbol>
+    <symbol id="ic-shield" viewBox="0 0 24 24">
+      <path d="M12 2.5 4.5 5.5v6c0 5.3 3.4 8.7 7.5 10 4.1-1.3 7.5-4.7 7.5-10v-6L12 2.5Z"/>
+      <path d="m8.8 11.8 2.2 2.2 4.4-4.6"/>
+    </symbol>
+    <symbol id="ic-bolt" viewBox="0 0 24 24">
+      <path d="M13.5 2.5 5 13.5h6.5L10.5 21.5 19 10.5h-6.5Z"/>
+    </symbol>
+    <symbol id="ic-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+    <symbol id="ic-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+  </svg>
+
+  <!-- Single-line top studio header -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#market" data-nav="market" aria-label="Lumen Studio 首页">
+        <svg class="brand-mark" aria-hidden="true"><use href="#ic-iris"/></svg>
+        <span class="brand-name">Lumen Studio</span>
+      </a>
+
+      <nav class="primary-nav" aria-label="主工作区">
+        <button class="nav-tab is-active" data-view="market" type="button">插件市场</button>
+        <button class="nav-tab" data-view="sd" type="button">SD 卡插件</button>
+        <button class="nav-tab" data-view="firmware" type="button">固件管理</button>
+        <button class="nav-tab" data-view="inspector" type="button">元数据检测</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="conn-trigger" id="btn-open-conn" type="button" aria-label="连接设备或切换模拟场景">
+          <svg class="ic" aria-hidden="true"><use href="#ic-card"/></svg>
+          <span class="conn-trigger-text" id="topbar-conn-label">加载中…</span>
+        </button>
+        <button class="icon-btn" id="btn-theme" type="button" aria-label="切换亮色或石墨深色主题" title="切换主题">
+          <svg class="ic" aria-hidden="true"><use href="#ic-theme"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Persistent compact hardware / Core ABI detection strip -->
+  <section class="device-bar" aria-label="当前连接设备与 LumenCore 版本状态">
+    <div class="container device-bar-inner" id="device-bar-content"></div>
+  </section>
+
+  <!-- Main workspace -->
+  <main class="workspace container" id="workspace">
+    <!-- View 1: Plugin Marketplace -->
+    <section class="view" id="view-market" data-section="market"></section>
+
+    <!-- View 2: SD Card & Plugin Management -->
+    <section class="view" id="view-sd" data-section="sd" hidden></section>
+
+    <!-- View 3: SD Firmware Management -->
+    <section class="view" id="view-firmware" data-section="firmware" hidden></section>
+
+    <!-- View 4: Metadata Spec & Live Binary Inspector -->
+    <section class="view" id="view-inspector" data-section="inspector" hidden></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Lumen Studio 原型 · 面向 Panasonic LUMIX S5M2 V3.7 / Core ABI v15 生态</p>
+      <p class="mono-dim">所有 SD 写入均执行逐字节回读与 CRC32 校验 · 严格拒绝含密钥的 SD.DAT</p>
+    </div>
+  </footer>
+
+  <!-- Slide-over Drawer (Plugin Detail / Connection Manager) -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden>
+    <div class="drawer-scrim" id="drawer-scrim"></div>
+    <aside class="drawer-sheet" id="drawer-sheet" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div class="drawer-head">
+        <h2 id="drawer-title"></h2>
+        <button class="icon-btn" id="drawer-close" type="button" aria-label="关闭面板">
+          <svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- Write & Verification Progress Modal -->
+  <dialog class="modal" id="progress-modal" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <h2 id="modal-title">写入并校验</h2>
+      <button class="icon-btn" id="modal-close" type="button" aria-label="关闭弹窗">
+        <svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </dialog>
+
+  <!-- Toast feedback -->
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+</body>
+</html>
