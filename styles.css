@@ -1335,6 +1335,25 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
 .channel-card:hover { background: var(--bg-card-hover); border-color: var(--border-strong); }
 .channel-card.is-active { border-color: var(--accent); background: var(--accent-soft); }
 
+.wifi-form-card {
+  padding: 13px 14px;
+  border-radius: var(--rad-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wifi-form-card.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.wifi-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.85fr) auto;
+  gap: 8px;
+}
+@media (max-width: 560px) {
+  .wifi-inputs { grid-template-columns: 1fr; }
+}
+
 .progress-track {
   width: 100%;
   height: 8px;

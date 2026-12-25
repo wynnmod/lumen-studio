@@ -18,6 +18,7 @@ import {
 import {
   checkDependencyAndConflicts,
   connectWebSerialCdc,
+  connectWifiDevServer,
   formatBytes,
   getBrowserCapabilities,
   openRealSdDirectory,
@@ -28,6 +29,9 @@ import {
   serializeListTxt,
   synthesizeLmdBinary,
   topoSortPlugins,
+  wifiPushPlugin,
+  wifiSdPut,
+  wifiUpdateSystem,
   writeRealSdFileWithVerify,
 } from './binary_inspect.js';
 
@@ -135,6 +139,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function getLatestCore() { return CORE_RELEASES[0]; }
 function getInstalled(id) { return state.device.installed.find(x => x.id === id) || null; }
 function isUsbMode() { return state.device.channel === 'sim-cdc' || state.device.channel === 'real-cdc'; }
+function isWifiMode() { return state.device.channel === 'sim-wifi' || state.device.channel === 'real-wifi'; }
 function isCoreOutdated() { return !state.device.core.present || state.device.core.abiVer < getLatestCore().abiVer; }
 
 function getUpdatablePlugins() {
@@ -287,24 +292,35 @@ async function installCore(coreRel) {
     gitCommit: coreRel.commit, bssSize: 4764,
   });
   const isRealSd = state.device.channel === 'real-sd' && state.realRootHandle;
+  const isRealWifi = state.device.channel === 'real-wifi' && state.device.wifiState;
+  const isWifi = isWifiMode();
 
   await runVerifiedTransfer({
     title: `部署 LumenCore v${coreRel.version}`,
-    subtitle: `Core ABI v${coreRel.abiVer} · 纯 SD 卡热更新，零 NAND 刷写`,
+    subtitle: isWifi
+      ? `Wi-Fi POST /api/v1/update (X-Update-Target: core) · 重启生效`
+      : `Core ABI v${coreRel.abiVer} · 纯 SD 卡热更新，零 NAND 刷写`,
     steps: [
       {
         label: '保护用户 A/B KV (UD_A.BIN / UD_B.BIN) 与既有插件清单',
-        run: async () => { await sleep(160); return '已锁定现有 KV 配置与 LIST.TXT，不触碰机身 NAND'; },
+        run: async () => { await sleep(150); return '已锁定现有 KV 配置与 LIST.TXT，不触碰机身 NAND'; },
       },
       {
-        label: `写入 /LUMIX/LUMEN.LMD`,
+        label: isWifi ? `经 Wi-Fi /api/v1/update 推送 LUMEN.LMD 至 SD 卡` : `写入 /LUMIX/LUMEN.LMD`,
         run: async (progress) => {
+          if (isRealWifi) {
+            progress(45, `POST ${state.device.wifiState.baseUrl}/api/v1/update (core)…`);
+            await wifiUpdateSystem(state.device.wifiState.baseUrl, state.device.wifiState.token, 'core', bytes);
+            return `Wi-Fi 实机 /api/v1/update 写入 /LUMIX/LUMEN.LMD 成功（重启相机生效）`;
+          }
           if (isRealSd) {
             const res = await writeRealSdFileWithVerify(state.realRootHandle, ['LUMIX', 'LUMEN.LMD'], bytes, progress);
             return `真实 SD 卡写入并逐字节回读通过 · CRC32=0x${res.crc32}`;
           }
           await sleep(240);
-          return `已写入 /LUMIX/LUMEN.LMD (${formatBytes(coreRel.size)} · CRC32=0x${coreRel.crc32})`;
+          return isWifi
+            ? `Wi-Fi /api/v1/update (target=core) 已落盘 /LUMIX/LUMEN.LMD (${formatBytes(coreRel.size)} · 下次重启生效)`
+            : `已写入 /LUMIX/LUMEN.LMD (${formatBytes(coreRel.size)} · CRC32=0x${coreRel.crc32})`;
         },
       },
       {
@@ -360,6 +376,8 @@ async function installPlugin(pluginId, versionObj, opts = {}) {
   const abi = state.device.core.present ? state.device.core.abiVer : 0;
   const ver = versionObj || resolvePluginCompatibility(plugin, abi, state.device.fwCaps).bestVersion || plugin.versions[0];
   const isRealSd = state.device.channel === 'real-sd' && state.realRootHandle;
+  const isRealWifi = state.device.channel === 'real-wifi' && state.device.wifiState;
+  const isWifi = isWifiMode();
 
   const makeBlob = (p, v) => synthesizeLmdBinary({
     pluginId: p.id, role: p.role, version: v.ver, coreAbiMin: v.minAbi, coreAbiMax: v.maxAbi,
@@ -374,6 +392,31 @@ async function installPlugin(pluginId, versionObj, opts = {}) {
   if (opts.hotpushOnly) {
     const bytes = makeBlob(plugin, ver);
     const parsed = parseLmod(bytes, plugin.filename);
+    if (isWifi) {
+      await runVerifiedTransfer({
+        title: `Wi-Fi 热推 ${plugin.filename} (仅 RAM)`,
+        subtitle: `POST /api/v1/push · X-Persist: 0 · 免拔卡即时生效`,
+        steps: [
+          {
+            label: '离线 LMOD v2 预检',
+            run: async () => { await sleep(140); return `预检通过：ABI=${parsed.header.abiVer} · code=${parsed.header.codeSize} B · CRC32=0x${parsed.header.hdrCrc32}`; },
+          },
+          {
+            label: '发送 POST /api/v1/push (X-Persist: 0)',
+            run: async () => {
+              if (isRealWifi) {
+                await wifiPushPlugin(state.device.wifiState.baseUrl, state.device.wifiState.token, plugin.filename, bytes, false);
+                return `Wi-Fi 实机已热重载 ${plugin.filename} 到相机 RAM（不修改 SD 卡）`;
+              }
+              await sleep(240);
+              return `经 ${state.device.wifiState.host} 推送至 LMWF 256 KiB staging 并立即激活`;
+            },
+          },
+        ],
+        onComplete: () => showToast(`${plugin.filename} 已通过 Wi-Fi 热推至相机 RAM`),
+      });
+      return;
+    }
     await runVerifiedTransfer({
       title: `USB RAM 热推 ${plugin.filename}`,
       subtitle: `Lyre SPSC 暂存区 0x1035C0000 · 免拔卡即时生效`,
@@ -453,8 +496,14 @@ async function installPlugin(pluginId, versionObj, opts = {}) {
 
   const blob = makeBlob(plugin, ver);
   steps.push({
-    label: `写入 ${plugin.filename} v${ver.ver}`,
+    label: isWifi ? `经 Wi-Fi 推送并持久化 ${plugin.filename} v${ver.ver}` : `写入 ${plugin.filename} v${ver.ver}`,
     run: async (progress) => {
+      if (isRealWifi) {
+        progress(45, `POST /api/v1/push (${plugin.filename}, X-Persist: 1)…`);
+        await wifiPushPlugin(state.device.wifiState.baseUrl, state.device.wifiState.token, plugin.filename, blob, true);
+        upsertInstalled(plugin.id, ver, true);
+        return `Wi-Fi 实机已热加载并持久化至 /LUMIX/MODS/${plugin.filename}`;
+      }
       if (isRealSd) {
         const res = await writeRealSdFileWithVerify(state.realRootHandle, ['LUMIX', 'MODS', plugin.filename], blob, progress);
         upsertInstalled(plugin.id, ver, true, res.crc32, res.size);
@@ -462,7 +511,8 @@ async function installPlugin(pluginId, versionObj, opts = {}) {
       }
       await sleep(240);
       upsertInstalled(plugin.id, ver, true);
-      return `${isUsbMode() ? 'Lyre v1.1 SD 写入' : 'SD 卡目录直写'}完成 · CRC32=0x${ver.crc32} OK`;
+      const via = isWifi ? 'Wi-Fi /api/v1/push (X-Persist=1 + 热重载)' : (isUsbMode() ? 'Lyre v1.1 SD 写入' : 'SD 卡目录直写');
+      return `${via}完成 · CRC32=0x${ver.crc32} OK`;
     },
   });
 
@@ -483,6 +533,10 @@ async function installPlugin(pluginId, versionObj, opts = {}) {
     run: async (progress) => {
       state.device.installed = topoSortPlugins(state.device.installed);
       const txt = serializeListTxt(state.device.installed);
+      if (isRealWifi) {
+        await wifiSdPut(state.device.wifiState.baseUrl, state.device.wifiState.token, 'MODS/LIST.TXT', new TextEncoder().encode(txt));
+        return `已通过 Wi-Fi /api/v1/sd/put 回写并校验 /LUMIX/MODS/LIST.TXT`;
+      }
       if (isRealSd) {
         await writeRealSdFileWithVerify(state.realRootHandle, ['LUMIX', 'MODS', 'LIST.TXT'], new TextEncoder().encode(txt), progress);
       } else { await sleep(140); }
@@ -574,6 +628,8 @@ function renderSidebar() {
   const hwEl = document.getElementById('sidebar-hardware');
   const dotCls = !dev.core.present ? 'is-muted' : (outdatedCore ? 'is-warn' : '');
   const chLabel = dev.channel === 'real-sd' ? '真实 SD 卡直写'
+    : dev.channel === 'real-wifi' ? 'Wi-Fi 实机直连'
+    : dev.channel === 'sim-wifi' ? '模拟 Wi-Fi 直连'
     : dev.channel === 'real-cdc' ? 'USB CDC 实机'
     : dev.channel === 'sim-cdc' ? '模拟 USB CDC'
     : '模拟 SD 介质';
@@ -664,8 +720,8 @@ function renderSidebar() {
       </div>
     ` : ''}
     <button class="btn-secondary btn-sm btn-full" id="dock-conn-btn" type="button">
-      <svg class="ic" aria-hidden="true"><use href="#ic-usb"/></svg>
-      <span>连接真实 SD / USB</span>
+      <svg class="ic" aria-hidden="true"><use href="#${isWifiMode() ? 'ic-wifi' : 'ic-usb'}"/></svg>
+      <span>连接 SD / Wi-Fi / USB</span>
     </button>
   `;
   document.getElementById('dock-upgrade-btn')?.addEventListener('click', () => installCore(latestCore));
@@ -911,6 +967,8 @@ async function installBatchPlugins(idsIterable) {
   if (!rawIds.length) return;
   const abi = state.device.core.present ? state.device.core.abiVer : 0;
   const isRealSd = state.device.channel === 'real-sd' && state.realRootHandle;
+  const isRealWifi = state.device.channel === 'real-wifi' && state.device.wifiState;
+  const isWifi = isWifiMode();
 
   // Auto-resolve dependencies
   const fullSet = new Set(rawIds);
@@ -963,7 +1021,17 @@ async function installBatchPlugins(idsIterable) {
         const p = orderedPlugins[i];
         const v = resolvePluginCompatibility(p, curAbi, state.device.fwCaps).bestVersion || p.versions[0];
         const enabled = !disableInList.has(p.id);
-        if (isRealSd) {
+        if (isRealWifi) {
+          const blob = synthesizeLmdBinary({
+            pluginId: p.id, role: p.role, version: v.ver, coreAbiMin: v.minAbi, category: p.category,
+            verifyTier: p.verifyTier, loadPriority: p.loadPriority, fwReqs: p.fwReqs,
+            requires: p.requires, conflicts: p.conflicts, auxFiles: p.auxFiles,
+            guardedSetting: p.guardedSetting, titleZh: p.nameZh, titleEn: p.nameEn,
+            summary: p.summary, menuPath: p.menuPath, gitCommit: v.commit, bssSize: v.bss,
+          });
+          await wifiPushPlugin(state.device.wifiState.baseUrl, state.device.wifiState.token, p.filename, blob, true);
+          upsertInstalled(p.id, v, enabled);
+        } else if (isRealSd) {
           const blob = synthesizeLmdBinary({
             pluginId: p.id, role: p.role, version: v.ver, coreAbiMin: v.minAbi, category: p.category,
             verifyTier: p.verifyTier, loadPriority: p.loadPriority, fwReqs: p.fwReqs,
@@ -976,7 +1044,7 @@ async function installBatchPlugins(idsIterable) {
         } else {
           upsertInstalled(p.id, v, enabled);
         }
-        progress(Math.round(((i + 1) / orderedPlugins.length) * 100), `写入 ${p.filename} v${v.ver} · CRC32=0x${v.crc32}`);
+        progress(Math.round(((i + 1) / orderedPlugins.length) * 100), `${isWifi ? 'Wi-Fi 推送' : '写入'} ${p.filename} v${v.ver} · CRC32=0x${v.crc32}`);
         await sleep(55);
       }
       return `已批量写入 ${orderedPlugins.length} 枚插件并全部通过回读校验${disableInList.size ? '（自动注释互斥项 REIDSTK）' : ''}`;
@@ -988,6 +1056,10 @@ async function installBatchPlugins(idsIterable) {
     run: async (progress) => {
       state.device.installed = topoSortPlugins(state.device.installed);
       const txt = serializeListTxt(state.device.installed);
+      if (isRealWifi) {
+        await wifiSdPut(state.device.wifiState.baseUrl, state.device.wifiState.token, 'MODS/LIST.TXT', new TextEncoder().encode(txt));
+        return `已通过 Wi-Fi /api/v1/sd/put 同步 LIST.TXT`;
+      }
       if (isRealSd) {
         await writeRealSdFileWithVerify(state.realRootHandle, ['LUMIX', 'MODS', 'LIST.TXT'], new TextEncoder().encode(txt), progress);
       } else { await sleep(140); }
@@ -1197,6 +1269,16 @@ function renderMarketStage(container, animCls) {
           <span>检测到旧版 <strong>Core ABI v${abi}</strong>：市场已自动匹配兼容版本；升级 Core 至 v${latestCore.abiVer} 可解锁全套新特性。</span>
         </div>
         <button class="btn-primary btn-sm" id="st-upgrade-core" type="button">升级 Core 至 v${latestCore.abiVer}</button>
+      </div>
+    `;
+  } else if (isWifiMode() && dev.wifiState) {
+    statusBanner = `
+      <div class="banner-strip is-ok">
+        <div class="banner-left">
+          <svg class="ic tone-ok" aria-hidden="true"><use href="#ic-wifi"/></svg>
+          <span>Wi-Fi DevServer (<strong>${esc(dev.wifiState.host)}</strong>) 已在线：支持 .LMD 热推/写卡、Core 更新与 ≤8 MB 资源上传；170.9 MB 固件 .BIN 需用 SD 卡直写。</span>
+        </div>
+        <button class="btn-secondary btn-sm" id="st-open-conn" type="button">切换通道</button>
       </div>
     `;
   } else if (isUsbMode() && dev.usbState) {
@@ -1547,9 +1629,20 @@ function renderSdStage(container, animCls) {
 // ---- Stage View 3: Firmware Studio ----
 function renderFirmwareStage(container, animCls) {
   const cur = state.device.sdFirmware;
+  const wifiOn = isWifiMode();
 
   container.innerHTML = `
     <div class="${animCls}">
+      ${wifiOn ? `
+        <div class="banner-strip is-warn">
+          <div class="banner-left">
+            <svg class="ic tone-warn" aria-hidden="true"><use href="#ic-wifi"/></svg>
+            <span><strong>Wi-Fi 固件推送边界说明</strong>：当前 <span class="mono">WIFISRV.ELF</span> 支持无线更新 <strong>LUMEN.LMD (Core)</strong>、<strong>WIFISRV.ELF</strong>、全部 <strong>.LMD 插件</strong> 及 ≤8 MB 资源，但暂不支持直接推送 170.9 MB 根目录 <span class="mono">.BIN</span> 固件（代码路径限制在 <span class="mono">\\LUMIX\\</span> 且单次堆上限 <span class="mono">S5M2_WIFI_SD_PUT_MAX = 8 MiB</span>）。刷写完整固件请切换 SD 卡直写。</span>
+          </div>
+          <button class="btn-primary btn-sm" id="fw-switch-sd-btn" type="button">切换至 SD 卡直写</button>
+        </div>
+      ` : ''}
+
       <!-- 4-Stage Flash Safety Pipeline -->
       <div class="pipeline-bar">
         <div class="pipe-step is-done"><span class="pipe-step-num">STEP 1</span><span class="pipe-step-name">选择 UPD 固件包</span></div>
@@ -1627,6 +1720,8 @@ function renderFirmwareStage(container, animCls) {
       `}
     </div>
   `;
+
+  document.getElementById('fw-switch-sd-btn')?.addEventListener('click', openConnModal);
 
   document.getElementById('fw-clear-root')?.addEventListener('click', () => {
     state.device.sdFirmware = { present: false, filename: null };
@@ -2056,12 +2151,14 @@ function renderMarketInspector(pane) {
     <div class="insp-footer">
       <button class="btn-primary btn-full" id="insp-install-btn" type="button">
         ${pickedCompat
-          ? (inst && inst.ver === pickedVer.ver ? `重写入 ${p.filename} v${pickedVer.ver} 并校验` : `${isUsbMode() ? '经 USB 写入' : '写入 SD 卡'} ${p.filename} v${pickedVer.ver}`)
+          ? (inst && inst.ver === pickedVer.ver
+            ? `${isWifiMode() ? '经 Wi-Fi 重推并写卡' : '重写入'} ${p.filename} v${pickedVer.ver}`
+            : `${isWifiMode() ? '经 Wi-Fi 推送并写卡' : (isUsbMode() ? '经 USB 写入' : '写入 SD 卡')} ${p.filename} v${pickedVer.ver}`)
           : `连同 Core ABI v${getLatestCore().abiVer} 一并升级并安装`}
       </button>
       <div style="display:flex;gap:8px;">
-        ${isUsbMode() && p.hotpushSafe && pickedCompat ? `
-          <button class="btn-secondary btn-sm btn-full" id="insp-hotpush-btn" type="button">USB 热推 RAM</button>
+        ${(isWifiMode() || (isUsbMode() && p.hotpushSafe)) && pickedCompat ? `
+          <button class="btn-secondary btn-sm btn-full" id="insp-hotpush-btn" type="button">${isWifiMode() ? 'Wi-Fi 仅热推 RAM' : 'USB 热推 RAM'}</button>
         ` : ''}
         <button class="btn-secondary btn-sm btn-full" id="insp-goto-bin" type="button">检测二进制结构</button>
       </div>
@@ -2226,13 +2323,20 @@ function renderFirmwareInspector(pane) {
     </div>
 
     <div class="insp-footer">
-      <button class="btn-primary btn-full" id="insp-flash-btn" type="button" ${fw && !blocked && verOk && crcOk ? '' : 'disabled'}>
-        写入 /${fw ? esc(fw.filename) : '固件'} 并逐字节回读校验
-      </button>
+      ${isWifiMode() ? `
+        <button class="btn-secondary btn-full" id="insp-fw-need-sd" type="button">
+          当前为 Wi-Fi 通道（≤8 MB 限制），点此切换 SD 卡直写 .BIN
+        </button>
+      ` : `
+        <button class="btn-primary btn-full" id="insp-flash-btn" type="button" ${fw && !blocked && verOk && crcOk ? '' : 'disabled'}>
+          写入 /${fw ? esc(fw.filename) : '固件'} 并逐字节回读校验
+        </button>
+      `}
     </div>
   `;
 
   pane.querySelector('#insp-close-btn')?.addEventListener('click', closeMobileInspector);
+  pane.querySelector('#insp-fw-need-sd')?.addEventListener('click', openConnModal);
   pane.querySelector('#insp-flash-btn')?.addEventListener('click', writeSelectedFirmware);
 }
 
@@ -2341,12 +2445,31 @@ function openConnModal() {
 
   body.innerHTML = `
     <div>
-      <div class="insp-block-title" style="margin-bottom:8px;">真实硬件直连通道（HTTPS 原生支持）</div>
+      <div class="insp-block-title" style="margin-bottom:8px;">真实硬件直连通道</div>
       <div style="display:flex;flex-direction:column;gap:8px;">
+        <div class="wifi-form-card ${state.device.channel === 'real-wifi' ? 'is-active' : ''}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
+              <svg class="ic tone-accent" aria-hidden="true"><use href="#ic-wifi"/></svg>
+              <span>Wi-Fi 无线直连 · WIFISRV.ELF (HTTP + PIN)</span>
+            </div>
+            <span class="status-dot-tag ${caps.isHttps ? 'is-warn' : 'is-ok'}">${caps.isHttps ? 'HTTPS 需放行 HTTP' : 'CORS 直连'}</span>
+          </div>
+          <div class="muted" style="font-size:var(--text-meta);line-height:1.5;">
+            支持：探测 Core ABI · 热推与持久化 .LMD · 更新 LUMEN.LMD / WIFISRV.ELF · 上传 ≤8 MB 资源（REID.BIN / .cube）。<br>
+            限制：当前 WIFISRV 暂不支持推送 170.9 MB 根目录 .BIN 固件（受限于 \\LUMIX\\ 沙箱与 8 MiB 堆缓冲）。
+          </div>
+          <div class="wifi-inputs">
+            <input class="inline-input mono" id="wifi-host-in" type="text" value="${esc(state.device.wifiState?.host || '192.168.54.1:8765')}" placeholder="192.168.54.1:8765" aria-label="相机 Wi-Fi 地址">
+            <input class="inline-input mono" id="wifi-pin-in" type="text" value="${esc(state.device.wifiState?.token || '123456')}" placeholder="6 位 PIN" aria-label="6 位 PIN">
+            <button class="btn-primary btn-sm" id="m-real-wifi" type="button">连接 Wi-Fi</button>
+          </div>
+        </div>
+
         <button class="channel-card ${state.device.channel === 'real-sd' ? 'is-active' : ''}" id="m-real-sd" type="button">
           <div>
             <div style="font-weight:600;">挂载真实 SD 卡目录（File System Access API）</div>
-            <div class="muted" style="font-size:var(--text-meta);">直接扫描 /LUMIX/、自动探测 Core ABI 并逐字节校验写入</div>
+            <div class="muted" style="font-size:var(--text-meta);">支持读写全部插件、LUMEN.LMD 与 170.9 MB 完整 .BIN / MC8223.upd 固件</div>
           </div>
           <span class="status-dot-tag ${caps.fsAccess ? 'is-ok' : 'is-muted'}">${caps.fsAccess ? '支持' : '需 Chrome'}</span>
         </button>
@@ -2376,6 +2499,22 @@ function openConnModal() {
       </div>
     </div>
   `;
+
+  body.querySelector('#m-real-wifi')?.addEventListener('click', async () => {
+    const host = body.querySelector('#wifi-host-in')?.value.trim() || '192.168.54.1:8765';
+    const pin = body.querySelector('#wifi-pin-in')?.value.trim() || '123456';
+    try {
+      showToast(`正在连接 Wi-Fi ${host}…`);
+      const connected = await connectWifiDevServer(host, pin);
+      state.realRootHandle = null;
+      state.device = connected;
+      modal.close();
+      showToast(`Wi-Fi 实机已连接：Core ABI v${connected.core.abiVer}`);
+      renderApp();
+    } catch (err) {
+      showToast(err.message || 'Wi-Fi 连接失败');
+    }
+  });
 
   body.querySelector('#m-real-sd').addEventListener('click', async () => {
     try {

@@ -61,12 +61,13 @@ python3 -m http.server 4174 --bind 127.0.0.1 --directory docs/01-specs/marketpla
 
 ---
 
-## 三、USB 与网页写卡通道设计
+## 三、SD / Wi-Fi / USB 多通道写卡设计
 
-| 通道 | 浏览器 API | 能力边界 | 安全护栏 |
+| 通道 | 协议 / API | 能力边界 | 安全护栏与限制 |
 | --- | --- | --- | --- |
-| **SD 读卡器 / 相机 USB 存储模式** | File System Access API (`showDirectoryPicker`) | 读写 `/LUMIX/LUMEN.LMD`、`/LUMIX/MODS/*.LMD`、`LIST.TXT` 及根目录 `.BIN`/`MC8223.upd` | 写入后强制逐字节回读并校验 IEEE CRC32；自动保留 `UD_A.BIN`/`UD_B.BIN`；严格拦截 129,024 B 含密钥 `SD.DAT` |
-| **USB CDC-ACM (`04DA:FFFE`)** | WebSerial API（需启用 `USBCDC.LMD`） | 实时读取 `LYR5`/`DKLG` 探测 Core ABI；`WRITE_EN=1` 时支持 `LYRE_CMD_HOTLOAD` 免拔卡 RAM 热推；扩展 Lyre v1.1 协议（`0x0010..0x0012`）可走 Core `file_write` 持久化写卡 | 复用 `lyre_host.py` 同级严格白名单：仅允许 `version`/`dq`/`eq`，写地址硬锁定在 `0x1035A0000..0x103600000`，硬拦截 `write_rom`/`write_fix`/`write_ow`/`erase` |
+| **SD 读卡器 / 相机 USB 存储模式** | File System Access API (`showDirectoryPicker`) | 读写 `/LUMIX/LUMEN.LMD`、`/LUMIX/MODS/*.LMD`、`LIST.TXT` 及根目录 **170.9 MB `.BIN` / `MC8223.upd` 完整固件** | 写入后强制逐字节回读并校验 IEEE CRC32；自动保留 `UD_A.BIN`/`UD_B.BIN`；硬拦截 129,024 B 含密钥 `SD.DAT` |
+| **Wi-Fi 无线直连 (`WIFISRV.ELF`)** | HTTP/1.1 + Bearer PIN (`http://192.168.54.1:8765`, 已开 `CORS *`) | 实时探测 Core ABI（`/api/v1/ping` + `/api/v1/ledger`）；推送 `.LMD` 热重载或持久化写卡（`/api/v1/push`）；无线更新 `LUMEN.LMD` 与 `WIFISRV.ELF`（`/api/v1/update`）；上传 `\LUMIX\` 下 ≤ 8 MB 资源（`/api/v1/sd/put`，带机内回读 CRC32） | **暂不支持直接推送 170.9 MB 根目录 `.BIN` 固件**（实证 `wifisrv.c` + `core_main.c` 存在两处硬边界：① `lmwf_valid_lumix_relpath` 路径沙箱限定在 `\LUMIX\`；② `S5M2_WIFI_SD_PUT_MAX = 8 MiB` 整文件 SMU 堆缓冲） |
+| **USB CDC-ACM (`04DA:FFFE`)** | WebSerial API（需启用 `USBCDC.LMD`） | 实时读取 `LYR5`/`DKLG` 探测 Core ABI；`WRITE_EN=1` 时支持 `LYRE_CMD_HOTLOAD` 免拔卡 RAM 热推 | 复用 `lyre_host.py` 严格白名单：仅允许 `version`/`dq`/`eq`，写地址硬锁定在 `0x1035A0000..0x103600000`，硬拦截 `write_rom`/`write_fix`/`write_ow`/`erase` |
 | **USB 服务模式 (`04DA:2370`)** | WebUSB（`Playback + AF-ON` 开机） | 只读诊断 `LDST`/`DKLG`/`LYR5` 状态 | 严格只读，零写入风险 |
 
 ---

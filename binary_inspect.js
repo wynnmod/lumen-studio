@@ -900,5 +900,149 @@ export function getBrowserCapabilities() {
     fsAccess: typeof window !== 'undefined' && 'showDirectoryPicker' in window,
     webSerial: typeof navigator !== 'undefined' && 'serial' in navigator,
     webUsb: typeof navigator !== 'undefined' && 'usb' in navigator,
+    isHttps: typeof location !== 'undefined' && location.protocol === 'https:',
   };
+}
+
+// ---- Real Wi-Fi DevServer HTTP/1.1 Adapter (WIFISRV.ELF @ http://192.168.54.1:8765) ----
+// Matches mods/wifi_server/wifisrv.c & tools/lumen_wifi.py 1-to-1 (CORS Access-Control-Allow-Origin: * enabled).
+export const WIFI_SD_PUT_MAX = 8 * 1024 * 1024; // S5M2_WIFI_SD_PUT_MAX (8 MiB SMU heap cap)
+
+function normalizeWifiBase(hostInput) {
+  let s = String(hostInput || '192.168.54.1:8765').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(s)) s = `http://${s}`;
+  return s;
+}
+
+async function wifiFetch(baseUrl, path, token, { method = 'GET', body = null, headers = {}, timeoutMs = 8000 } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const resp = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...headers,
+      },
+      body,
+      mode: 'cors',
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    const text = await resp.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch {}
+    if (!resp.ok) {
+      throw new Error(json?.error || `HTTP ${resp.status}: ${text.slice(0, 120)}`);
+    }
+    return { status: resp.status, text, json };
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(`连接 ${baseUrl} 超时（请确认电脑已连接相机 Wi-Fi 热点且已开启 WIFISRV）`);
+    }
+    if (typeof location !== 'undefined' && location.protocol === 'https:' && baseUrl.startsWith('http://')) {
+      throw new Error('HTTPS 网页访问局域网 HTTP 相机被浏览器混合内容策略拦截：请在浏览器站点设置允许「不安全内容」，或改用本地 http://127.0.0.1:4174/ 预览');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function connectWifiDevServer(hostInput = '192.168.54.1:8765', token = '123456') {
+  const baseUrl = normalizeWifiBase(hostInput);
+  const ping = await wifiFetch(baseUrl, '/api/v1/ping', token, { timeoutMs: 5000 });
+  const ledger = await wifiFetch(baseUrl, '/api/v1/ledger', token, { timeoutMs: 5000 }).catch(() => ({ json: null }));
+  const logRes = await wifiFetch(baseUrl, '/api/v1/log', token, { timeoutMs: 5000 }).catch(() => ({ text: '' }));
+
+  const p = ping.json || {};
+  const records = Array.isArray(ledger.json?.records) ? ledger.json.records : [];
+  const installed = records.map(r => {
+    const stem = String(r.name || '').toUpperCase().replace(/\.LMD$/, '');
+    return {
+      id: stem,
+      ver: '实时加载',
+      abiMin: p.abi_ver || 15,
+      enabled: Number(r.status) === 0,
+      crc32: typeof r.crc32 === 'number' ? hex32(r.crc32) : String(r.crc32 || '—').replace(/^0x/i, ''),
+      size: Number(r.code_size || 0),
+      hasLmet: false,
+    };
+  }).filter(x => x.id);
+
+  return {
+    id: 'real-wifi',
+    label: `真实 Wi-Fi · ${baseUrl.replace(/^https?:\/\//, '')}`,
+    channel: 'real-wifi',
+    driveLabel: `Wi-Fi · ${baseUrl.replace(/^https?:\/\//, '')}`,
+    cameraModel: 'DC-S5M2 (MC8223)',
+    bodyFw: `RTOS 基准 ${p.fw_ver ? hex16(p.fw_ver) : '0x0374'} (Wi-Fi WIFISRV 在线)`,
+    fwCaps: ['FOCUSPLUS_8SLOT', 'USBSSD_NATIVE', 'WIFI_SHMBOOT', 'EXT_TIER2'],
+    wifiState: {
+      host: baseUrl.replace(/^https?:\/\//, ''),
+      baseUrl,
+      token,
+      ssid: p.ap_ssid || 'LUMEN-AP',
+      sdPutMaxBytes: WIFI_SD_PUT_MAX,
+      supportsFirmwareRootBin: false,
+    },
+    core: {
+      present: true,
+      filename: 'LUMEN.LMD',
+      version: p.abi_ver >= 15 ? '0.2.6' : `ABI v${p.abi_ver || 15}`,
+      abiVer: Number(p.abi_ver || 15),
+      targetFw: p.fw_ver ? hex16(p.fw_ver) : '0x0374',
+      crc32: 'live-shm',
+      size: 138496,
+      commit: 'live',
+      detectSource: `Wi-Fi 实机 /api/v1/ping (abi=${p.abi_ver || 15} · loaded=${p.loaded_count ?? installed.length})`,
+      coreLog: (logRes.text || '').trim() || null,
+    },
+    sdFirmware: { present: false, filename: null },
+    kvBackup: null,
+    auxPresent: ['\\LUMIX\\WIFISRV.ELF'],
+    installed,
+  };
+}
+
+export async function wifiPushPlugin(baseUrl, token, filename, bytes, persist = true) {
+  return wifiFetch(baseUrl, '/api/v1/push', token, {
+    method: 'POST',
+    body: bytes,
+    headers: {
+      'X-Plugin-Name': filename.toUpperCase(),
+      'X-Persist': persist ? '1' : '0',
+      'Content-Type': 'application/octet-stream',
+    },
+    timeoutMs: 15000,
+  });
+}
+
+export async function wifiUpdateSystem(baseUrl, token, target, bytes) {
+  return wifiFetch(baseUrl, '/api/v1/update', token, {
+    method: 'POST',
+    body: bytes,
+    headers: {
+      'X-Update-Target': target, // 'core' | 'wifisrv'
+      'Content-Type': 'application/octet-stream',
+    },
+    timeoutMs: 25000,
+  });
+}
+
+export async function wifiSdPut(baseUrl, token, relPath, bytes) {
+  if (bytes.length > WIFI_SD_PUT_MAX) {
+    throw new Error(`文件超过当前 WIFISRV 单次上限 (${formatBytes(bytes.length)} > 8.0 MB)`);
+  }
+  const c = hex32(crc32(bytes));
+  return wifiFetch(baseUrl, '/api/v1/sd/put', token, {
+    method: 'POST',
+    body: bytes,
+    headers: {
+      'X-Sd-Path': relPath,
+      'X-File-Crc32': `0x${c}`,
+      'Content-Type': 'application/octet-stream',
+    },
+    timeoutMs: 60000,
+  });
 }
