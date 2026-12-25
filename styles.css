@@ -491,7 +491,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
 
 .cmd-trigger {
   height: 34px;
-  width: 230px;
+  width: clamp(150px, 15vw, 205px);
   padding: 0 10px 0 11px;
   border-radius: var(--rad-sm);
   background: var(--bg-card);

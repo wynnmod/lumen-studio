@@ -75,7 +75,7 @@ python3 -m http.server 4174 --bind 127.0.0.1 --directory docs/01-specs/marketpla
 ## 四、文件结构
 
 - [index.html](index.html) — 3 栏原生桌面级 SPA 入口（探索插件 / 机内预览 / 已装与队列 / SD 固件刷写 / 二进制检测）
-- [styles.css](styles.css) — 继承 `mods/sd_loader/lumen_theme.h` 的双主题与 3:2 S5M2 实机 LCD 视觉规范
+- [styles.css](styles.css) & [lumen_screen.css](lumen_screen.css) — 工作台样式 + 1:1 复刻自 `docs/01-specs/design/` 的实机 960×640 `cqw` 界面样式与 OpenVG 图标（配合 `assets/lettering.js` FDL 矢量字库）
 - [lumen_vm.js](lumen_vm.js) — 浏览器端纯 JS AArch64 整数沙箱虚拟机（`LumenCoreVM`），直接运行真实 `.LMD` 机器码并拦截 `osd_register_page`、`osd_mount`、`osd_register_hud`、`osd_register_overlay`、`ps_mgr->register_style` 与实时 `get_item()`/`on_action()` 回调
 - [extracted_hooks.js](extracted_hooks.js) — 由 `node tools/extract_lumen_hooks.mjs` 通过 `LumenCoreVM` 从 22 枚真实 `.LMD` 二进制自动提取的 Core ABI v15 菜单/钩子快照（零硬编码）
 - [camera_preview.js](camera_preview.js) — 100% 钩子驱动的 S5M2 3:2 机内界面渲染器（复刻 `s5m2_ui_mount.h` 分类排序、子页、内联行、分段器、多行抽屉与中英切换，支持拖入任意新 `.LMD` 实时适配）

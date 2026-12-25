@@ -1,61 +1,61 @@
-// Lumen Studio — Zero-Hardcode Hook-Driven S5M2 960x640 (3:2) In-Camera Preview Engine
-// ZERO hardcoded per-plugin menu tables!
-// Every category mount, sort order, subpage, row label, toggle, segment, option drawer,
-// HUD pill, LiveView tag overlay, and Stock Photo Style tile is generated directly by:
-//   1. Live in-browser AArch64 execution via `LumenCoreVM` (`lumen_vm.js`) for any dropped
-//      `.LMD` binary, real SD card `/LUMIX/MODS/*.LMD`, or Wi-Fi fetched `.LMD`;
-//   2. Auto-extracted Core ABI v15 hook snapshots (`extracted_hooks.js`), itself produced
-//      by running `LumenCoreVM` against every compiled `.LMD` binary (zero hand-coding).
-// Menu composition faithfully implements `mods/sd_loader/s5m2_ui_mount.h` & `core_api.h`.
+// Lumen Studio — Pixel-Authentic 960x640 S5M2 In-Camera Preview Engine (Zero Hardcoding)
+// Visual chrome, FDL vector lettering (`assets/lettering.js`), OpenVG icons (`#lm-*`),
+// raised category rail, sliding segment tracks, 5-bar meters, 8.4cqw toggles, section dividers,
+// and right-edge cascade drawer are ported 1-to-1 from `docs/01-specs/design/`.
+// Menu tree, icons, rows, presets, HUDs, overlays & photo styles are 100% driven by
+// `LumenCoreVM` (`lumen_vm.js`) + `extracted_hooks.js` (zero hardcoded per-plugin menus).
 
 import { EXTRACTED_PLUGIN_HOOKS } from './extracted_hooks.js';
 import { inspectLmdWithVm } from './lumen_vm.js';
+import { lettering } from './assets/lettering.js';
 
 export const LUMEN_CAMERA_THEMES = [
-  {
-    id: 0, key: 'daylight', nameZh: '极简亮白', nameEn: 'Daylight',
-    panel: '#F8F8F8', rail: '#EEEEEE', track: '#E4E4E4', line: '#D6D6D6',
-    ink: '#141414', muted: '#585858', active: '#1A1A1A', activeInk: '#FFFFFF',
-    raised: '#FFFFFF', focus: '#E6E6E6', off: '#B8B8B8', rad: '8px', isLight: true,
-  },
-  {
-    id: 1, key: 'graphite', nameZh: '石墨暗黑', nameEn: 'Graphite',
-    panel: '#181818', rail: '#111111', track: '#141414', line: '#323232',
-    ink: '#F6F6F6', muted: '#B6B6B6', active: '#F4F4F4', activeInk: '#121212',
-    raised: '#2E2E2E', focus: '#282828', off: '#5C5C5C', rad: '7px', isLight: false,
-  },
-  {
-    id: 2, key: 'slate_orange', nameZh: '信号橙灰', nameEn: 'Slate Orange',
-    panel: '#1C1D22', rail: '#141519', track: '#17181C', line: '#363840',
-    ink: '#F8F8FA', muted: '#B8BAC2', active: '#F06418', activeInk: '#FFFFFF',
-    raised: '#2E3038', focus: '#34241C', off: '#54565E', rad: '8px', isLight: false,
-  },
-  {
-    id: 3, key: 'darkroom', nameZh: '暗房黄铜', nameEn: 'Darkroom',
-    panel: '#1A1512', rail: '#130F0C', track: '#16120F', line: '#3C342B',
-    ink: '#F8F2E6', muted: '#C4B8A4', active: '#DAA856', activeInk: '#16120E',
-    raised: '#2C251E', focus: '#342B1E', off: '#584E42', rad: '7px', isLight: false,
-  },
-  {
-    id: 4, key: 'noir_red', nameZh: '纯黑红线', nameEn: 'Noir Red',
-    panel: '#111113', rail: '#0A0A0C', track: '#0E0E10', line: '#2E2E34',
-    ink: '#FFFFFF', muted: '#B8B8C0', active: '#E5282E', activeInk: '#FFFFFF',
-    raised: '#222226', focus: '#281A1C', off: '#4A4A50', rad: '4px', isLight: false,
-  },
-  {
-    id: 5, key: 'lumix_native', nameZh: '松下原生', nameEn: 'LUMIX Native',
-    panel: '#000000', rail: '#000000', track: '#121110', line: '#363A42',
-    ink: '#EBEBEB', muted: '#D2D6DC', active: '#FFE400', activeInk: '#141414',
-    raised: '#1C1B19', focus: '#2A260C', off: '#525C68', rad: '2px', isLight: false,
-  },
+  { id: 0, key: 'daylight',     nameZh: '极简亮白', nameEn: 'Daylight',     panel: '#ffffff', active: '#121212', isLight: true },
+  { id: 1, key: 'graphite',     nameZh: '石墨暗黑', nameEn: 'Graphite',     panel: '#232323', active: '#ededed', isLight: false },
+  { id: 2, key: 'slate_orange', nameZh: '信号橙灰', nameEn: 'Slate Orange', panel: '#1c1d22', active: '#f06418', isLight: false },
+  { id: 3, key: 'darkroom',     nameZh: '暗房黄铜', nameEn: 'Darkroom',     panel: '#1a1512', active: '#daa856', isLight: false },
+  { id: 4, key: 'noir_red',     nameZh: '纯黑红线', nameEn: 'Noir Red',     panel: '#111113', active: '#e5282e', isLight: false },
+  { id: 5, key: 'lumix_native', nameZh: '松下原生', nameEn: 'LUMIX Native', panel: '#000000', active: '#ffe400', isLight: false },
 ];
 
 export const CAMERA_CATEGORIES = [
-  { id: 'quality',    labelZh: '画质', labelEn: 'Quality',    icon: 'ic-iris' },
-  { id: 'shoot',      labelZh: '拍摄', labelEn: 'Shoot',      icon: 'ic-camera' },
-  { id: 'display',    labelZh: '显示', labelEn: 'Display',    icon: 'dom-evf' },
-  { id: 'extensions', labelZh: '扩展', labelEn: 'Extensions', icon: 'ic-grid' },
+  { id: 'quality',    labelZh: '画质', labelEn: 'Quality',    lmIcon: 'layers' },
+  { id: 'shoot',      labelZh: '拍摄', labelEn: 'Shoot',      lmIcon: 'shoot' },
+  { id: 'display',    labelZh: '显示', labelEn: 'Display',    lmIcon: 'display' },
+  { id: 'extensions', labelZh: '扩展', labelEn: 'Extensions', lmIcon: 'extensions' },
 ];
+
+// Map Core ABI `S5M2_ICON_*` enum names (from lumen_vm.js) -> exact `#lm-*` symbol IDs from docs/01-specs/design/
+const ICON_NAME_TO_SYMBOL = {
+  none: '',
+  iris: 'layers',
+  camera: 'shoot',
+  display: 'display',
+  grid: 'extensions',
+  adjust: 'adjust',
+  basic: 'basic',
+  chip: 'chip',
+  shield: 'protect',
+  flash: 'flash',
+  sound: 'sound',
+  timer: 'timer',
+  speed: 'speed',
+  link: 'link',
+  burst: 'burst',
+  theme: 'theme',
+  card: 'card',
+  pulse: 'pulse',
+  reset: 'reset',
+  power: 'power',
+  lock: 'lock',
+  color: 'color',
+  video: 'video',
+  back: 'back',
+  right: 'right',
+  down: 'down',
+  check: 'check',
+  brand: 'layers',
+};
 
 // Core ABI v11 action constants (mods/sd_loader/core_api.h)
 export const OSD_ACT_TOGGLE     = 1;
@@ -64,8 +64,8 @@ export const OSD_ACT_RESET      = 3;
 export const OSD_ACT_RESET_PAGE = 4;
 export const OSD_ACT_SELECT     = 0x100;
 
-// ---- Live In-Browser AArch64 VM Registry (for dropped .LMD, real SD card, or Wi-Fi .LMD) ----
-const liveRuntimeMap = new Map(); // id -> { vm, header, descriptor, filename, isCustom }
+// ---- Live In-Browser AArch64 VM Registry (dropped .LMD / real SD card / Wi-Fi .LMD) ----
+const liveRuntimeMap = new Map();
 
 export function registerLiveLmdBinary(rawBytes, filename = '', { isCustom = false } = {}) {
   const { vm, header, descriptor } = inspectLmdWithVm(rawBytes);
@@ -97,7 +97,6 @@ export function clearLiveRuntimeEntry(pluginId) {
 export function invokeLivePluginAction(pluginId, origRowIdx, actionKind) {
   const entry = liveRuntimeMap.get(String(pluginId || '').toUpperCase());
   if (!entry || !entry.descriptor.hasAction) return { live: false, rc: -1 };
-  // Only execute live AArch64 on_action if mod_main initialized in Stage 1 (valid plugin state)
   if (entry.descriptor.hookRecoveryUsed) return { live: false, rc: -1 };
   const rc = entry.vm.invokeAction(origRowIdx, actionKind);
   entry.descriptor = {
@@ -122,7 +121,6 @@ export function getAllKnownHookIds() {
   return Array.from(s);
 }
 
-// Compute natural surface & primary category purely from captured Core ABI hooks (zero hardcoding!)
 export function inferPluginSurface(desc) {
   if (!desc) return { surface: 'service', primaryCat: 'extensions' };
   if (desc.mounts && desc.mounts.length > 0) {
@@ -177,12 +175,33 @@ function rgbaToCss(u32) {
   return `rgba(${r},${g},${b},${a.toFixed(2)})`;
 }
 
-export function themeStyleVars(themeObj) {
-  const t = themeObj || LUMEN_CAMERA_THEMES[2];
-  return `--cam-panel:${t.panel};--cam-rail:${t.rail};--cam-track:${t.track};--cam-line:${t.line};--cam-ink:${t.ink};--cam-muted:${t.muted};--cam-active:${t.active};--cam-active-ink:${t.activeInk};--cam-raised:${t.raised};--cam-focus:${t.focus};--cam-off:${t.off};--cam-rad:${t.rad};`;
+// Exact `icon()` & `word()` helpers ported 1-to-1 from docs/01-specs/design/main.js!
+function lmIcon(symName) {
+  const sym = ICON_NAME_TO_SYMBOL[symName] ?? symName;
+  if (!sym) return '';
+  return `<svg class="lm-icon" aria-hidden="true"><use href="#lm-${esc(sym)}"/></svg>`;
 }
 
-// Convert a raw `s5m2_osd_item_view` row + optional `s5m2_osd_row_style` + overrides into a renderable row
+function lmWord(text) {
+  if (!text) return '';
+  const str = String(text);
+  // Use authentic S5M2 V3.7 FDL/OpenVG vector outlines when available (identical to design/main.js!)
+  if (Object.hasOwn(lettering, str) || (str.length <= 16 && [...str].every(ch => Object.hasOwn(lettering, ch)))) {
+    const parts = Object.hasOwn(lettering, str) ? [str] : [...str];
+    let width = 0;
+    const paths = parts.map(part => {
+      const [advance, d] = lettering[part];
+      const shape = `<path transform="translate(${width} 0)" d="${d}"/>`;
+      width += advance;
+      return shape;
+    });
+    const size = parts.length > 1 && width > 6900 ? ' long-name' : '';
+    return `<span class="word${size}"><span class="copy">${esc(str)}</span><svg aria-hidden="true" viewBox="0 0 ${width} 1000">${paths.join('')}</svg></span>`;
+  }
+  return `<span class="word text-run">${esc(str)}</span>`;
+}
+
+// Hydrate raw `struct s5m2_osd_item_view` + `s5m2_osd_row_style` into authentic prototype row model
 function hydrateHookRow(rawRow, {
   pluginId,
   lang = 'zh',
@@ -230,27 +249,29 @@ function hydrateHookRow(rawRow, {
     }
   }
 
-  // Determine exact visual control type strictly from `val_kind` & `s5m2_osd_row_style.layout`
-  let type = rawRow.valKind || 'info';
   const layout = rowStyle?.layout || 'auto';
-  const shortInlineSegs =
+  const iconName = rowStyle?.icon || 'none';
+  let type = rawRow.valKind || 'info';
+  const canSegment =
     type === 'preset' &&
     opts.length >= 2 &&
-    opts.length <= 3 &&
-    layout === 'segments' &&
-    opts.every(o => !o.includes('\n') && o.length <= 10);
+    opts.length <= 4 &&
+    (layout === 'segments' || layout === 'wide') &&
+    opts.every(o => !o.includes('\n') && o.length <= 12);
 
-  if (shortInlineSegs) {
-    type = 'segments';
-  }
+  if (canSegment) type = 'segments';
 
   const label = titleOverride || rawRow.name || rawRow.badge || `${pluginId}#${rawRow.idx}`;
-  const note = noteOverride || rawRow.desc || rawRow.meta || '';
+  // Respect `S5M2_OSD_ITEM_NOTE` (or explicit mount note) for clean 2-line captions, matching real camera!
+  const note = noteOverride || (rawRow.showNote ? rawRow.desc : '') || rawRow.meta || '';
 
   return {
     type,
+    layout,
+    icon: iconName,
     label,
     note,
+    desc: rawRow.desc || '',
     value: val,
     on: isOn,
     options: opts,
@@ -266,72 +287,107 @@ function hydrateHookRow(rawRow, {
   };
 }
 
-// Render one authentic camera LCD row (used in both Mini Preview and Full Interactive Emulator)
-function renderCamRow(row, idx, { interactive = false, highlight = false, compact = false } = {}) {
+// Render ONE row using the EXACT DOM markup & classes of docs/01-specs/design/main.js!
+function renderDesignRow(row, idx, { interactive = false, compact = false, isTopPreset = false, drawerRowIdx = -1 } = {}) {
+  const newCls = (row._isNew || row._highlight) ? ' is-new' : '';
+  const openCls = idx === drawerRowIdx ? ' drawer-open' : '';
+
   if (row.type === 'section') {
     return `
-      <div class="cam-section-row">
-        <span>${esc(row.label)}</span>
-        <span class="cam-section-rule">${esc(row.rule || '')}</span>
+      <div class="lm-row section" role="separator">
+        <span class="sec-title">${lmWord(row.label)}</span>
+        ${row.rule ? `<span class="sec-note">${lmWord(row.rule)}</span>` : ''}
       </div>
     `;
   }
 
-  let controlHtml = '';
-  if (row.disabledBadge) {
-    controlHtml = `<span class="cam-badge-muted">${esc(row.disabledBadge)}</span>`;
-  } else if (row.type === 'toggle') {
-    controlHtml = `
-      <span class="cam-switch ${row.on ? 'is-on' : ''}" ${interactive ? `data-cam-toggle="${idx}"` : ''}>
-        <span class="cam-switch-knob"></span>
-      </span>
-    `;
-  } else if (row.type === 'segments') {
-    controlHtml = `
-      <div class="cam-segs">
-        ${row.options.map((opt, oi) => `
-          <span class="cam-seg ${oi === row.currentOption ? 'is-on' : ''}" ${interactive ? `data-cam-seg="${idx}:${oi}"` : ''}>${esc(opt.split('\n')[0])}</span>
-        `).join('')}
-      </div>
-    `;
-  } else if (row.type === 'subpage' && row.summaryKind === 'meter' && row.meterTotal > 0) {
-    const cells = Math.min(row.meterTotal, 6);
-    const activeCells = Math.round((row.meterActive / row.meterTotal) * cells);
-    controlHtml = `
-      <span class="cam-val-arrow">
-        <span class="cam-meter">
-          ${Array.from({ length: cells }, (_, mi) => `<span class="cam-meter-cell ${mi < activeCells ? 'is-on' : ''}"></span>`).join('')}
-        </span>
-        <span class="mono" style="font-size:10px;opacity:0.78;">${row.meterActive}/${row.meterTotal}</span>
-        <span class="cam-chev">›</span>
-      </span>
-    `;
-  } else if (row.type === 'preset' || row.type === 'subpage') {
-    const valTxt = row.value || row.summary || '';
-    controlHtml = `<span class="cam-val-arrow"><span>${esc(valTxt)}</span><span class="cam-chev">›</span></span>`;
-  } else if (row.type === 'action') {
-    controlHtml = `<span class="cam-action-pill" ${interactive ? `data-cam-action="${idx}"` : ''}>${esc(row.value || '执行')}</span>`;
-  } else {
-    controlHtml = `<span class="cam-val">${esc(row.value || '')}</span>`;
-  }
-
-  let rowAttrs = '';
-  if (interactive && !row.disabledBadge) {
-    if (row.type === 'subpage') rowAttrs = `data-cam-open-sub="${esc(row.subKey)}"`;
-    else if (row.type === 'preset' && row.drawer) rowAttrs = `data-cam-open-drawer="${idx}"`;
-    else if (row.type === 'toggle') rowAttrs = `data-cam-toggle="${idx}"`;
-    else if (row.type === 'action') rowAttrs = `data-cam-action="${idx}"`;
-  }
-
-  return `
-    <div class="cam-row ${row.disabledBadge ? 'is-disabled' : ''} ${highlight ? 'is-highlight' : ''} ${rowAttrs ? 'is-clickable' : ''}" ${rowAttrs}>
-      <div class="cam-row-main">
-        <div class="cam-row-text">
-          <div class="cam-row-label">${esc(row.label || row.title)}${highlight ? '<span class="cam-new-pip">新</span>' : ''}</div>
-          ${!compact && row.note ? `<div class="cam-row-note">${esc(row.note)}</div>` : ''}
+  if (row.type === 'segments') {
+    const isWide = row.layout === 'wide';
+    const selIdx = Math.max(0, Math.min(row.currentOption ?? 0, row.options.length - 1));
+    return `
+      <div class="lm-row segment${isWide ? ' is-wide' : ''}${newCls}">
+        <span class="lm-label">${lmIcon(row.icon)}${lmWord(row.label)}</span>
+        <div class="lm-track" role="radiogroup" style="--count:${row.options.length};--selected:${selIdx}">
+          <i class="lm-selection"></i>
+          ${row.options.map((opt, oi) => `
+            <button role="radio" aria-checked="${oi === selIdx}" ${interactive ? `data-cam-seg="${idx}:${oi}"` : ''} type="button">
+              ${lmWord(opt.split('\n')[0])}
+            </button>
+          `).join('')}
         </div>
       </div>
-      <div class="cam-row-ctrl">${controlHtml}</div>
+    `;
+  }
+
+  if (row.disabledBadge) {
+    return `
+      <div class="lm-row info is-disabled${newCls}">
+        ${lmIcon(row.icon)}
+        <span class="lm-caption">${lmWord(row.label)}${!compact && row.note ? lmWord(row.note) : ''}</span>
+        <span class="lm-value">${lmWord(row.disabledBadge)}</span>
+      </div>
+    `;
+  }
+
+  if (row.type === 'toggle') {
+    return `
+      <button class="lm-row${newCls}" role="switch" aria-checked="${row.on ? 'true' : 'false'}"
+              ${interactive ? `data-cam-toggle="${idx}"` : ''} type="button">
+        ${lmIcon(row.icon)}
+        <span class="lm-caption">${lmWord(row.label)}${!compact && row.note ? lmWord(row.note) : ''}</span>
+        <i class="lm-toggle"></i>
+      </button>
+    `;
+  }
+
+  if (row.type === 'subpage') {
+    let meterHtml = '';
+    if (row.summaryKind === 'meter' && row.meterTotal > 0) {
+      const nBars = Math.min(row.meterTotal, 5);
+      const onCount = Math.round((row.meterActive / row.meterTotal) * nBars);
+      meterHtml = `<span class="lm-meter" aria-hidden="true">${Array.from({ length: nBars }, (_, bi) =>
+        `<i class="${bi < onCount ? 'on' : ''}"></i>`
+      ).join('')}</span>`;
+    }
+    const valTxt = row.summaryKind === 'meter' ? `${row.meterActive} / ${row.meterTotal}` : (row.summary || '');
+    return `
+      <button class="lm-row link${newCls}" ${interactive ? `data-cam-open-sub="${esc(row.subKey)}"` : ''} type="button">
+        ${lmIcon(row.icon)}
+        <span class="lm-caption">${lmWord(row.title || row.label)}${!compact && row.note ? lmWord(row.note) : ''}</span>
+        <span class="lm-value">${meterHtml}${valTxt ? lmWord(valTxt) : ''}${lmIcon('right')}</span>
+      </button>
+    `;
+  }
+
+  if (row.type === 'preset') {
+    const valTxt = row.value || '';
+    const arrow = row.drawer ? lmIcon(isTopPreset ? 'down' : 'right') : '';
+    return `
+      <button class="lm-row select${isTopPreset ? ' is-top-preset' : ''}${newCls}${openCls}"
+              ${interactive && row.drawer ? `data-cam-open-drawer="${idx}"` : ''} type="button">
+        ${lmIcon(row.icon)}
+        <span class="lm-caption">${lmWord(row.label)}${!compact && row.note ? lmWord(row.note) : ''}</span>
+        <span class="lm-value">${valTxt ? lmWord(valTxt) : ''}${arrow}</span>
+      </button>
+    `;
+  }
+
+  if (row.type === 'action') {
+    return `
+      <button class="lm-row action${newCls}" ${interactive ? `data-cam-action="${idx}"` : ''} type="button">
+        ${lmIcon(row.icon)}
+        <span class="lm-caption">${lmWord(row.label)}${!compact && row.note ? lmWord(row.note) : ''}</span>
+        <span class="lm-value">${lmWord(row.value || '执行')}</span>
+      </button>
+    `;
+  }
+
+  // Read-only info row
+  return `
+    <div class="lm-row info${newCls}">
+      ${lmIcon(row.icon)}
+      <span class="lm-caption">${lmWord(row.label)}${!compact && row.note ? lmWord(row.note) : ''}</span>
+      <span class="lm-value">${row.value ? lmWord(row.value) : ''}</span>
     </div>
   `;
 }
@@ -348,8 +404,8 @@ export function buildActiveLumenMenu(enabledIds, {
   const isZh = lang !== 'en';
   const rawByCat = { quality: [], shoot: [], display: [], extensions: [] };
   const subpages = {};
+  const catHeading = {};
 
-  // 1. Collect EVERY registered `s5m2_osd_mount` from EVERY enabled plugin with its exact Core sort key
   enabledIds.forEach((id, ownerIdx) => {
     const desc = getPluginHookDescriptor(id);
     if (!desc || !desc.mounts || desc.mounts.length === 0) return;
@@ -357,6 +413,9 @@ export function buildActiveLumenMenu(enabledIds, {
 
     desc.mounts.forEach((m, mountIdx) => {
       const cat = rawByCat[m.category] ? m.category : 'extensions';
+      if ((m.flags & 2) && desc.tabTitle && !catHeading[cat]) {
+        catHeading[cat] = desc.tabTitle; // S5M2_OSD_HEADING (exact Core behavior!)
+      }
       rawByCat[cat].push({
         pluginId: id,
         desc,
@@ -364,13 +423,13 @@ export function buildActiveLumenMenu(enabledIds, {
         langRows,
         ownerIdx,
         mountIdx,
-        // Exact s5m2_ui_mount.h ui_sort_key ordering: (order, owner, declaration index)
         sortTuple: [m.order ?? 500, ownerIdx, mountIdx],
       });
     });
   });
 
   const byCat = { quality: [], shoot: [], display: [], extensions: [] };
+  const catReset = {};
 
   for (const catKey of Object.keys(rawByCat)) {
     rawByCat[catKey].sort((a, b) =>
@@ -386,6 +445,9 @@ export function buildActiveLumenMenu(enabledIds, {
       const slice = langRows.slice(m.first, m.first + m.count);
 
       if (m.kind === 'inline') {
+        if (m.reset && !catReset[catKey]) {
+          catReset[catKey] = { pluginId, reset: m.reset };
+        }
         slice.forEach((rawRow, relIdx) => {
           const rStyle = (m.styles && m.styles[relIdx]) ? m.styles[relIdx] : { icon: m.icon, layout: m.layout };
           const titleOvr = (m.count === 1 && (m.title?.[lang] || m.title?.zh)) ? (m.title[lang] || m.title.zh) : '';
@@ -403,7 +465,6 @@ export function buildActiveLumenMenu(enabledIds, {
           }));
         });
       } else {
-        // S5M2_OSD_SUBPAGE
         const subKey = `${pluginId}:${mountIdx}`;
         const hydratedChildren = slice.map((rawRow, relIdx) => {
           const rStyle = (m.styles && m.styles[relIdx]) ? m.styles[relIdx] : { icon: 'none', layout: 'auto' };
@@ -418,7 +479,6 @@ export function buildActiveLumenMenu(enabledIds, {
           });
         });
 
-        // Compute live subpage summary strictly per Core ABI v11 `mount.summary`
         let summaryText = '';
         let meterActive = 0;
         let meterTotal = 0;
@@ -428,7 +488,7 @@ export function buildActiveLumenMenu(enabledIds, {
           const toggleKids = hydratedChildren.filter(c => c.type !== 'section');
           meterTotal = toggleKids.length;
           meterActive = toggleKids.filter(c => c.on).length;
-          summaryText = `${meterActive}/${meterTotal}`;
+          summaryText = `${meterActive} / ${meterTotal}`;
         }
 
         const subTitle = (m.title?.[lang] || m.title?.zh || m.title?.en || desc.tabTitle || pluginId);
@@ -436,6 +496,7 @@ export function buildActiveLumenMenu(enabledIds, {
 
         byCat[catKey].push({
           type: 'subpage',
+          icon: m.icon || 'grid',
           title: subTitle,
           label: subTitle,
           summary: summaryText,
@@ -463,10 +524,11 @@ export function buildActiveLumenMenu(enabledIds, {
     }
   }
 
-  // Core built-in rows (reflecting mods/sd_loader/s5m2_ui_menu.h built-in LUMEN.LMD entries)
+  // Authentic Core built-in rows (matching s5m2_ui_menu.h & docs/01-specs/design/menu.js)
   byCat.display.push({
     type: 'info',
-    label: isZh ? '机内菜单主题 (THM1 实时同步)' : 'Menu Theme (THM1 Live)',
+    icon: 'theme',
+    label: isZh ? '显示主题' : 'Menu Theme',
     value: '',
     _coreBuiltin: 'theme',
   });
@@ -474,17 +536,25 @@ export function buildActiveLumenMenu(enabledIds, {
   byCat.extensions.unshift(
     {
       type: 'subpage',
+      icon: 'card',
       title: isZh ? 'SD 插件管理' : 'SD Plugin Manager',
       label: isZh ? 'SD 插件管理' : 'SD Plugin Manager',
       summary: isZh ? `${enabledIds.length} 个已启用` : `${enabledIds.length} active`,
-      note: isZh ? '同步 /LUMIX/MODS/LIST.TXT 启动队列' : 'Manage /LUMIX/MODS/LIST.TXT queue',
       subKey: 'CORE:mgr',
       _coreBuiltin: true,
     },
     {
       type: 'info',
-      label: isZh ? '运行状态与诊断' : 'Runtime Diagnostics',
-      value: isZh ? 'Core ABI v15 · 0 失败' : 'Core ABI v15 · 0 failed',
+      icon: 'protect',
+      label: isZh ? '受保护设置' : 'Guarded Settings',
+      value: isZh ? '关机自动回退' : 'PRE_FLUSH Safe',
+      _coreBuiltin: true,
+    },
+    {
+      type: 'info',
+      icon: 'pulse',
+      label: isZh ? '运行状态与诊断' : 'Runtime Status',
+      value: 'Core ABI v15',
       _coreBuiltin: true,
     },
   );
@@ -492,11 +562,12 @@ export function buildActiveLumenMenu(enabledIds, {
   subpages['CORE:mgr'] = {
     pluginId: 'LUMEN',
     cat: 'extensions',
-    title: isZh ? 'SD 插件管理 (LIST.TXT)' : 'SD Plugin Manager (LIST.TXT)',
+    title: isZh ? 'SD 插件管理' : 'SD Plugin Manager',
     rows: enabledIds.map(id => {
       const d = getPluginHookDescriptor(id);
       return {
         type: 'info',
+        icon: d?.mounts?.[0]?.icon || (d?.photoStyles?.length ? 'color' : 'chip'),
         label: `${id}.LMD`,
         value: d?.isLiveVm ? (isZh ? '实时 VM' : 'Live VM') : (isZh ? '已加载' : 'Loaded'),
         note: formatHookProvenance(d),
@@ -507,21 +578,20 @@ export function buildActiveLumenMenu(enabledIds, {
     provenance: 'LUMEN.LMD Core ABI v15 Built-in',
   };
 
-  return { byCat, subpages };
+  return { byCat, subpages, catHeading, catReset };
 }
 
 // =========================================================================
-// 1. MINI 3:2 CAMERA PREVIEW INSIDE RIGHT INSPECTOR (100% HOOK-DRIVEN)
+// 1. MINI 3:2 INSPECTOR PREVIEW (EXACT SAME `.lm-screen` PROTOTYPE CHROME!)
 // =========================================================================
-export function renderMiniCameraPreview(pluginId, themeId = 2, lang = 'zh') {
-  const theme = LUMEN_CAMERA_THEMES[themeId] || LUMEN_CAMERA_THEMES[2];
+export function renderMiniCameraPreview(pluginId, themeId = 1, lang = 'zh') {
   const desc = getPluginHookDescriptor(pluginId);
   const isZh = lang !== 'en';
   if (!desc) return '';
 
   const { surface, primaryCat } = inferPluginSurface(desc);
   const langRows = (desc.rows?.[lang]?.length ? desc.rows[lang] : desc.rows?.zh) || [];
-  let innerHtml = '';
+  let screenHtml = '';
   let caption = '';
 
   if (surface === 'stock_ps' && desc.photoStyles?.length) {
@@ -532,81 +602,80 @@ export function renderMiniCameraPreview(pluginId, themeId = 2, lang = 'zh') {
       { code: 'CNED2', name: 'Cinelike D2', selected: false, injected: false },
       { code: ps.logName.slice(0, 5), name: ps.title, selected: true, injected: true },
     ];
-    innerHtml = `
-      <div class="cam-stock-screen">
-        <div class="cam-stock-head">
-          <span class="cam-stock-pill">PS_MGR</span>
-          <span>${isZh ? '原厂照片格调 (register_style 钩子)' : 'Stock Photo Style (register_style hook)'}</span>
-        </div>
-        <div class="cam-ps-strip" style="grid-template-columns:repeat(4, 1fr);">
-          ${tiles.map(it => `
-            <div class="cam-ps-tile ${it.selected ? 'is-sel' : ''}">
-              <div class="cam-ps-code">${esc(it.code)}</div>
-              <div class="cam-ps-name">${esc(it.name)}</div>
-              ${it.injected ? '<span class="cam-ps-tag">Hook</span>' : ''}
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-    caption = `ps_mgr->register_style(id=${ps.styleId}, "${ps.title}", LUT ${ps.lutSize} B)`;
-  } else if (surface === 'lumen' && desc.mounts?.length) {
-    const m = desc.mounts[0];
-    const slice = langRows.slice(m.first, Math.min(m.first + m.count, m.first + 4));
-    const rows = slice.map((r, relIdx) => hydrateHookRow(r, {
-      pluginId,
-      lang,
-      rowStyle: m.styles?.[relIdx] || { icon: m.icon, layout: m.layout },
-      titleOverride: (m.count === 1 && (m.title?.[lang] || m.title?.zh)) ? (m.title[lang] || m.title.zh) : '',
-    }));
-    const heading = (m.title?.[lang] || m.title?.zh || desc.tabTitle || pluginId);
-    const catMeta = CAMERA_CATEGORIES.find(c => c.id === primaryCat) || CAMERA_CATEGORIES[1];
-
-    innerHtml = `
-      <div class="cam-lumen-shell" style="${themeStyleVars(theme)}">
-        <div class="cam-rail">
-          ${CAMERA_CATEGORIES.map(c => `<div class="cam-rail-item ${c.id === primaryCat ? 'is-on' : ''}">${esc(isZh ? c.labelZh : c.labelEn)}</div>`).join('')}
-        </div>
-        <div class="cam-main">
-          <div class="cam-head">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(heading)}</span>
-            <span class="cam-head-tag">${m.kind === 'subpage' ? 'SUB' : 'INL'} @${m.order}</span>
+    screenHtml = `
+      <div class="lcd-bezel is-mini"><div class="lcd-screen">
+        <div class="cam-stock-screen">
+          <div class="cam-stock-head">
+            <span class="cam-stock-pill">PS_MGR</span>
+            <span>${isZh ? '原厂照片格调 (register_style 钩子)' : 'Stock Photo Style'}</span>
           </div>
-          <div class="cam-rows">
-            ${rows.map((r, i) => renderCamRow(r, i, { highlight: i === 0, compact: true })).join('')}
+          <div class="cam-ps-strip" style="grid-template-columns:repeat(4, 1fr);">
+            ${tiles.map(it => `
+              <div class="cam-ps-tile ${it.selected ? 'is-sel' : ''}">
+                <div class="cam-ps-code">${esc(it.code)}</div>
+                <div class="cam-ps-name">${esc(it.name)}</div>
+                ${it.injected ? '<span class="cam-ps-tag">Hook</span>' : ''}
+              </div>
+            `).join('')}
           </div>
         </div>
-      </div>
+      </div></div>
     `;
-    caption = `osd_mount(${catMeta.labelZh}, ${m.kind}, order=${m.order}, ${m.count}行)`;
+    caption = `ps_mgr->register_style(id=${ps.styleId}, "${ps.title}")`;
   } else {
-    const svcs = desc.hooks?.servicesRegistered || [];
-    innerHtml = `
-      <div class="cam-lumen-shell" style="${themeStyleVars(theme)}">
-        <div class="cam-rail">
-          ${CAMERA_CATEGORIES.map(c => `<div class="cam-rail-item ${c.id === 'extensions' ? 'is-on' : ''}">${esc(isZh ? c.labelZh : c.labelEn)}</div>`).join('')}
-        </div>
-        <div class="cam-main">
-          <div class="cam-head">
-            <span>${esc(pluginId)}.LMD</span>
-            <span class="cam-head-tag">${svcs.length ? 'SVC' : 'HOOK'}</span>
-          </div>
-          <div class="cam-rows">
-            ${renderCamRow({ type: 'info', label: isZh ? '注册服务' : 'Registered Services', value: svcs.length ? svcs.join(', ') : (isZh ? '无独立菜单页' : 'Stock Hook Only') }, 0, { highlight: true, compact: true })}
-            ${renderCamRow({ type: 'info', label: isZh ? '核心 API 钩子' : 'Core Hooks', value: `osd_mount=${desc.hooks?.osdMountCount || 0} · gset=${desc.hooks?.guardedSettingsCount || 0}` }, 1, { compact: true })}
-            ${renderCamRow({ type: 'info', label: isZh ? '执行解析源' : 'Hook Parser', value: desc.isLiveVm ? 'Live AArch64 VM' : (desc.hookStage || 'VM') }, 2, { compact: true })}
-          </div>
-        </div>
+    let heading = pluginId;
+    let rows = [];
+    let isWideTop = false;
+    let railCat = primaryCat;
+
+    if (surface === 'lumen' && desc.mounts?.length) {
+      const m = desc.mounts[0];
+      const slice = langRows.slice(m.first, Math.min(m.first + m.count, m.first + 4));
+      rows = slice.map((r, relIdx) => hydrateHookRow(r, {
+        pluginId,
+        lang,
+        rowStyle: m.styles?.[relIdx] || { icon: m.icon, layout: m.layout },
+        titleOverride: (m.count === 1 && (m.title?.[lang] || m.title?.zh)) ? (m.title[lang] || m.title.zh) : '',
+      }));
+      isWideTop = rows[0]?.type === 'segments' && rows[0]?.layout === 'wide';
+      heading = (m.title?.[lang] || m.title?.zh || desc.tabTitle || pluginId);
+      const catMeta = CAMERA_CATEGORIES.find(c => c.id === primaryCat) || CAMERA_CATEGORIES[1];
+      caption = `osd_mount(${isZh ? catMeta.labelZh : catMeta.labelEn}, ${m.kind}, order=${m.order}, ${m.count}行)`;
+    } else {
+      railCat = 'extensions';
+      const svcs = desc.hooks?.servicesRegistered || [];
+      heading = `${pluginId}.LMD`;
+      rows = [
+        { type: 'info', icon: 'chip', label: isZh ? '注册服务' : 'Services', value: svcs.length ? svcs.join(', ') : (isZh ? '原厂钩子' : 'Stock Hook') },
+        { type: 'info', icon: 'protect', label: isZh ? '核心钩子' : 'Hooks', value: `mount=${desc.hooks?.osdMountCount || 0} gset=${desc.hooks?.guardedSettingsCount || 0}` },
+        { type: 'info', icon: 'pulse', label: isZh ? '解析源' : 'Source', value: desc.isLiveVm ? 'Live VM' : 'AArch64 VM' },
+      ];
+      caption = formatHookProvenance(desc);
+    }
+
+    screenHtml = `
+      <div class="lm-screen" data-lm-theme="${themeId}">
+        <header class="lm-header">
+          <div class="lm-brand"><img src="assets/iris.svg" alt="">${lmWord('Lumen')}</div>
+          <div class="lm-title"><h1>${lmWord(heading)}</h1></div>
+        </header>
+        <nav class="lm-categories">
+          ${CAMERA_CATEGORIES.map(c => `
+            <button type="button" ${c.id === railCat ? 'aria-current="page"' : ''}>
+              ${lmIcon(c.lmIcon)}${lmWord(isZh ? c.labelZh : c.labelEn)}
+            </button>
+          `).join('')}
+        </nav>
+        <section class="lm-panel${isWideTop ? ' is-wide-top' : ''}" style="--rows:${Math.max(3, rows.length)};--rest-rows:${Math.max(2, rows.length - 1)}">
+          ${rows.map((r, i) => renderDesignRow(r, i, { interactive: false, compact: true })).join('')}
+        </section>
       </div>
     `;
-    caption = formatHookProvenance(desc);
   }
 
   return `
     <div class="lcd-mini-wrap">
-      <div class="lcd-bezel is-mini">
-        <div class="lcd-screen">${innerHtml}</div>
-      </div>
+      ${screenHtml}
       <div class="lcd-mini-bar">
         <span class="muted mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(formatHookProvenance(desc))}">${esc(caption)}</span>
         <button class="btn-ghost" id="btn-expand-preview" type="button" style="color:var(--accent);font-weight:600;height:26px;padding:0 8px;flex-shrink:0;">全屏交互预览 ↗</button>
@@ -616,51 +685,47 @@ export function renderMiniCameraPreview(pluginId, themeId = 2, lang = 'zh') {
 }
 
 // =========================================================================
-// 2. FULL INTERACTIVE 3:2 CAMERA EMULATOR (100% HOOK-DRIVEN)
+// 2. FULL INTERACTIVE 960x640 S5M2 EMULATOR (EXACT `docs/01-specs/design/` UI!)
 // =========================================================================
 export function renderFullCameraPreview({
   enabledIds,
   installedEnabledIds = [],
   highlightPluginId = '',
-  themeId = 2,
+  themeId = 1,
   lang = 'zh',
   activeCat = 'shoot',
   activeSubKey = null,
   previewSurface = 'lumen',
   drawerState = null,
   toggleOverrides = {},
+  maximized = false,
 }) {
-  const theme = LUMEN_CAMERA_THEMES[themeId] || LUMEN_CAMERA_THEMES[2];
+  const theme = LUMEN_CAMERA_THEMES[themeId] || LUMEN_CAMERA_THEMES[1];
   const isZh = lang !== 'en';
   const installedSet = new Set(installedEnabledIds);
-  const { byCat, subpages } = buildActiveLumenMenu(enabledIds, {
+  const { byCat, subpages, catHeading, catReset } = buildActiveLumenMenu(enabledIds, {
     highlightPluginId,
     installedSet,
     lang,
     overrides: toggleOverrides,
   });
 
-  // Collect dynamic hook contributions across ALL enabled plugins (zero hardcoded ID checks!)
   const enabledDescs = enabledIds.map(id => getPluginHookDescriptor(id)).filter(Boolean);
   const liveCount = enabledDescs.filter(d => d.isLiveVm).length;
 
-  // ---- Surface A: Hook-Driven LiveView (osd_register_hud + osd_register_overlay) ----
+  // ---- Surface A: Hook-Driven LiveView ----
   if (previewSurface === 'liveview') {
     const hudPills = [];
     const overlayBoxes = [];
     const overlayPlugins = [];
-
     for (const d of enabledDescs) {
       const h = d.hud?.[lang] || d.hud?.zh;
       if (h?.text) hudPills.push({ pluginId: d.id, text: h.text });
       if (d.hooks?.osdRegisterOverlay) {
         overlayPlugins.push(d.id);
-        for (const tag of (d.overlayTags || [])) {
-          overlayBoxes.push({ ...tag, pluginId: d.id });
-        }
+        for (const tag of (d.overlayTags || [])) overlayBoxes.push({ ...tag, pluginId: d.id });
       }
     }
-
     const activeStyles = enabledDescs.flatMap(d => d.photoStyles || []);
     const psTag = activeStyles.length ? activeStyles[activeStyles.length - 1].logName : 'V-Log';
 
@@ -689,9 +754,7 @@ export function renderFullCameraPreview({
                 <span>AF-C</span>
               </div>
               <div class="cam-lv-bottom">
-                <span>SS 1/125</span>
-                <span>F2.0</span>
-                <span>ISO 640</span>
+                <span>SS 1/125</span><span>F2.0</span><span>ISO 640</span>
                 <span>${esc(enabledDescs.filter(d => d.hooks?.osdRegisterHud || d.hooks?.osdRegisterOverlay).map(d => d.id).join('+') || 'STOCK LV')}</span>
               </div>
             </div>
@@ -701,7 +764,7 @@ export function renderFullCameraPreview({
     `;
   }
 
-  // ---- Surface B: Hook-Driven Stock Photo Style Menu (ps_mgr->register_style) ----
+  // ---- Surface B: Hook-Driven Stock Photo Style Menu ----
   if (previewSurface === 'stock_ps') {
     const registeredStyles = enabledDescs.flatMap(d => (d.photoStyles || []).map(ps => ({ ...ps, pluginId: d.id })));
     const tiles = [
@@ -713,11 +776,9 @@ export function renderFullCameraPreview({
         name: ps.title,
         selected: ps.pluginId === highlightPluginId || (idx === 0 && !registeredStyles.some(x => x.pluginId === highlightPluginId)),
         injected: true,
-        detail: `style_id=${ps.styleId} · LUT ${ps.lutSize} B · Path B=${ps.pathBLut ? 'ON' : 'OFF'} · 来源 ${ps.pluginId}.LMD`,
       })),
     ];
     if (tiles.length < 5) tiles.push({ code: 'LIKE7', name: 'Like709', selected: false, injected: false });
-
     const footNote = registeredStyles.length
       ? `由 ps_mgr->register_style(&desc) 动态捕获 ${registeredStyles.length} 组格调：${registeredStyles.map(s => `${s.title} (#${s.styleId}, ${s.lutSize} B LUT)`).join(' · ')}`
       : (isZh ? '当前启用集合中无插件调用 ps_mgr->register_style()，显示原厂默认照片格调' : 'No enabled plugin called ps_mgr->register_style()');
@@ -750,7 +811,7 @@ export function renderFullCameraPreview({
     `;
   }
 
-  // ---- Surface C: Hook Provenance & Non-OSD Service / Guarded-Setting Matrix ----
+  // ---- Surface C: Live Core ABI Hook Provenance Matrix ----
   if (previewSurface === 'stock_rec') {
     const hookRows = enabledDescs.map(d => ({
       id: d.id,
@@ -790,7 +851,7 @@ export function renderFullCameraPreview({
     `;
   }
 
-  // ---- Surface D: Primary Interactive Lumen Four-Category Menu ----
+  // ---- Surface D: Pixel-Authentic `docs/01-specs/design/` 960x640 In-Camera Lumen Menu! ----
   const sub = activeSubKey ? subpages[activeSubKey] : null;
   const rowsRaw = sub ? sub.rows : (byCat[activeCat] || []);
   const rows = rowsRaw.map(r => {
@@ -799,76 +860,91 @@ export function renderFullCameraPreview({
   });
 
   const catObj = CAMERA_CATEGORIES.find(c => c.id === activeCat) || CAMERA_CATEGORIES[1];
-  const heading = sub ? sub.title : `Lumen · ${isZh ? catObj.labelZh : catObj.labelEn}`;
+  const defaultCatTitles = isZh
+    ? { quality: '画质处理', shoot: '拍摄增强', display: '显示辅助', extensions: '扩展管理' }
+    : { quality: 'Image Quality', shoot: 'Shooting', display: 'Display', extensions: 'Extensions' };
+  const heading = sub ? sub.title : (catHeading[activeCat] || defaultCatTitles[activeCat] || catObj.labelZh);
+
+  const hasReset = Boolean(sub?.reset || (!sub && catReset[activeCat]));
+  const resetTooltip = sub?.reset
+    ? (isZh ? (sub.reset.detailZh || sub.reset.promptZh) : (sub.reset.detailEn || sub.reset.promptEn))
+    : (catReset[activeCat]?.reset ? (isZh ? catReset[activeCat].reset.detailZh : catReset[activeCat].reset.detailEn) : '');
+
+  const scrollable = rows.length > 6 || rows.some(r => r.type === 'section');
+  const isWideTop = !scrollable && rows[0]?.type === 'segments' && rows[0]?.layout === 'wide';
+  const railCat = sub ? sub.cat : activeCat;
+
+  const drawerWide = Boolean(drawerState && (
+    drawerState.options.some(o => String(o).includes('\n')) ||
+    drawerState.options.some(o => String(o).length > 14)
+  ));
 
   return `
-    <div class="lcd-bezel is-full">
-      <div class="lcd-brand-strip">
-        <span>LUMIX S5M2 · 3.0" 3:2 Touch LCD (960×640) · ${liveCount > 0 ? `含 ${liveCount} 枚实时 AArch64 VM` : '由 Core ABI 钩子自动生成'}</span>
-        <span class="mono">${esc(isZh ? theme.nameZh : theme.nameEn)} · ${isZh ? '中文' : 'EN'} · ${enabledIds.length} 插件</span>
-      </div>
-      <div class="lcd-screen">
-        <div class="cam-lumen-shell is-full" style="${themeStyleVars(theme)}">
-          <div class="cam-rail">
-            <div class="cam-rail-brand">LUMEN</div>
-            ${CAMERA_CATEGORIES.map(c => {
-              const count = byCat[c.id].length;
-              return `
-                <button class="cam-rail-item ${c.id === (sub ? sub.cat : activeCat) ? 'is-on' : ''}"
-                        data-cam-cat="${c.id}" type="button">
-                  <span>${esc(isZh ? c.labelZh : c.labelEn)}</span>
-                  <span class="cam-rail-cnt">${count}</span>
+    <div class="lm-camera-wrap${maximized ? ' is-maximized' : ''}">
+      <div class="lm-screen" data-lm-theme="${themeId}">
+        <header class="lm-header">
+          <div class="lm-brand">
+            <img src="assets/iris.svg" alt="">
+            <span>${lmWord('Lumen')}</span>
+          </div>
+          ${sub ? `<button class="lm-return" data-cam-back="1" type="button" aria-label="返回">${lmIcon('back')}</button>` : ''}
+          <div class="lm-title">
+            <h1>${lmWord(heading)}</h1>
+          </div>
+          ${sub?.isLiveVm ? `<span class="lm-vm-pill">${esc(sub.pluginId)} · VM</span>` : ''}
+          ${hasReset ? `<button class="lm-restore" data-cam-reset-sub="1" type="button" title="${esc(resetTooltip)}">${lmIcon('reset')}${lmWord(isZh ? '重置' : 'Reset')}</button>` : ''}
+          <button class="lm-full" data-cam-full="1" type="button" aria-label="${maximized ? '退出全屏' : '放大至全屏'}">
+            ${lmIcon(maximized ? 'shrink' : 'expand')}
+          </button>
+        </header>
+
+        <nav class="lm-categories" aria-label="设置分类">
+          ${CAMERA_CATEGORIES.map(c => `
+            <button data-cam-cat="${c.id}" type="button" ${c.id === railCat ? 'aria-current="page"' : ''}>
+              ${lmIcon(c.lmIcon)}${lmWord(isZh ? c.labelZh : c.labelEn)}
+            </button>
+          `).join('')}
+        </nav>
+
+        <section class="lm-panel${scrollable ? ' scrollable' : ''}${isWideTop ? ' is-wide-top' : ''}"
+                 style="--rows:${Math.max(3, rows.length)};--rest-rows:${Math.max(2, rows.length - 1)}">
+          ${rows.length === 0 ? `
+            <div class="lm-empty">${isZh ? '该分类下暂无插件通过 osd_mount() 挂载菜单项。勾选右侧插件或拖入任意 .LMD 文件即可实时解析生成。' : 'No osd_mount() items in this category yet.'}</div>
+          ` : rows.map((r, i) => renderDesignRow(r, i, {
+            interactive: true,
+            compact: false,
+            isTopPreset: scrollable && i === 0 && r.type === 'preset',
+            drawerRowIdx: drawerState ? drawerState.rowIdx : -1,
+          })).join('')}
+        </section>
+
+        ${drawerState ? `
+          <div class="lm-drawer-layer" data-cam-close-drawer="1">
+            <div class="lm-drawer-scrim" aria-hidden="true"></div>
+            <aside class="lm-drawer${drawerWide ? ' wide' : ''}" role="dialog" onclick="event.stopPropagation()">
+              <div class="lm-drawer-head">
+                <button class="lm-drawer-title" data-cam-close-drawer="1" type="button">
+                  ${lmIcon('back')}${lmWord(drawerState.title)}
                 </button>
-              `;
-            }).join('')}
+                <span class="lm-drawer-meta">${lmWord(isZh ? `${drawerState.options.length} 项` : `${drawerState.options.length} opts`)}</span>
+              </div>
+              <div class="lm-drawer-body" role="listbox">
+                ${drawerState.options.map((opt, oi) => {
+                  const [line1, ...rest] = String(opt).split('\n');
+                  const line2 = rest.join(' · ');
+                  const isSel = oi === drawerState.currentIdx;
+                  return `
+                    <button class="lm-drow${line2 ? ' has-note' : ''}" role="option" aria-selected="${isSel}"
+                            data-cam-pick-drawer="${drawerState.rowIdx}:${oi}" type="button">
+                      <span class="lm-caption">${lmWord(line1)}${line2 ? lmWord(line2) : ''}</span>
+                      ${isSel ? lmIcon('check') : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </aside>
           </div>
-
-          <div class="cam-main">
-            <div class="cam-head">
-              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                ${sub ? `<button class="cam-back-btn" data-cam-back="1" type="button">‹ ${isZh ? '返回' : 'Back'}</button>` : ''}
-                <span class="cam-head-title">${esc(heading)}</span>
-              </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                ${sub?.reset ? `<button class="cam-back-btn" data-cam-reset-sub="1" type="button" title="${esc(sub.reset.detailZh || sub.reset.detailEn || '')}">DISP ${isZh ? '重置' : 'Reset'}</button>` : ''}
-                <span class="cam-head-tag">${sub ? esc(sub.pluginId) + (sub.isLiveVm ? ' · VM' : '') : 'ABI v15'}</span>
-              </div>
-            </div>
-
-            <div class="cam-rows">
-              ${rows.length === 0 ? `
-                <div class="cam-empty">${isZh ? '该分类下暂无插件通过 osd_mount() 挂载菜单项。勾选右侧插件或拖入任意 .LMD 文件即可实时解析生成。' : 'No osd_mount() items in this category yet. Enable plugins or drop any .LMD binary to parse live.'}</div>
-              ` : rows.map((r, i) => renderCamRow(r, i, { interactive: true, highlight: Boolean(r._highlight || r._isNew) })).join('')}
-            </div>
-
-            ${drawerState ? `
-              <div class="cam-drawer-scrim" data-cam-close-drawer="1"></div>
-              <div class="cam-cascade-drawer">
-                <div class="cam-drawer-head">
-                  <span>${esc(drawerState.title)}</span>
-                  <button class="cam-back-btn" data-cam-close-drawer="1" type="button">${isZh ? '完成' : 'Done'}</button>
-                </div>
-                <div class="cam-drawer-list">
-                  ${drawerState.options.map((opt, oi) => {
-                    const [line1, ...rest] = String(opt).split('\n');
-                    const line2 = rest.join(' · ');
-                    const isCur = oi === drawerState.currentIdx;
-                    return `
-                      <button class="cam-drawer-opt ${isCur ? 'is-on' : ''}"
-                              data-cam-pick-drawer="${drawerState.rowIdx}:${oi}" type="button">
-                        <span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;text-align:left;">
-                          <span>${esc(line1)}</span>
-                          ${line2 ? `<span style="font-size:10px;opacity:0.72;font-weight:400;">${esc(line2)}</span>` : ''}
-                        </span>
-                        ${isCur ? '<span style="flex-shrink:0;">✓</span>' : ''}
-                      </button>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-            ` : ''}
-          </div>
-        </div>
+        ` : ''}
       </div>
     </div>
   `;

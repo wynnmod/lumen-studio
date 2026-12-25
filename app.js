@@ -106,8 +106,9 @@ const state = {
   pickedVersionIdx: 0,
 
   // In-Camera Lumen Preview & Batch Selection State
-  camThemeId: 2, // 信号橙灰 Slate Orange
+  camThemeId: 1, // 石墨暗黑 Graphite (matches docs/01-specs/design/ dark theme 1-to-1)
   camLang: 'zh', // 'zh' | 'en' (live toggles plugin get_item() language!)
+  camMaximized: false,
   camActiveCat: 'shoot',
   camActiveSubKey: null,
   camSurface: 'lumen', // 'lumen' | 'liveview' | 'stock_ps' | 'stock_rec'
@@ -1235,6 +1236,7 @@ function renderPreviewStage(container, animCls) {
           previewSurface: state.camSurface,
           drawerState: state.camDrawer,
           toggleOverrides: state.camOverrides,
+          maximized: state.camMaximized,
         })}
       </div>
 
@@ -1280,7 +1282,7 @@ function renderPreviewStage(container, animCls) {
   // Wire all interactive elements inside the 3:2 S5M2 LCD screen (with live AArch64 VM on_action support!)
   const mount = document.getElementById('full-cam-mount');
   const installedSet = new Set(installedEnabledIds);
-  const { byCat, subpages } = buildActiveLumenMenu(enabledIds, {
+  const { byCat, subpages, catReset } = buildActiveLumenMenu(enabledIds, {
     highlightPluginId: state.selectedPluginId,
     installedSet,
     lang: state.camLang,
@@ -1304,11 +1306,19 @@ function renderPreviewStage(container, animCls) {
     renderStageContent();
   });
 
+  mount.querySelector('[data-cam-full]')?.addEventListener('click', () => {
+    state.camMaximized = !state.camMaximized;
+    state.shouldAnimateStage = false;
+    renderStageContent();
+  });
+
   mount.querySelector('[data-cam-reset-sub]')?.addEventListener('click', () => {
-    if (!curSub) return;
-    const res = invokeLivePluginAction(curSub.pluginId, 0, OSD_ACT_RESET);
+    const targetPluginId = curSub ? curSub.pluginId : (catReset[state.camActiveCat]?.pluginId || '');
+    const targetTitle = curSub ? curSub.title : state.camActiveCat;
+    if (!targetPluginId) return;
+    const res = invokeLivePluginAction(targetPluginId, 0, OSD_ACT_RESET);
     if (!res.live) {
-      const pfx = `${curSub.pluginId}:row:`;
+      const pfx = `${targetPluginId}:row:`;
       for (const k of Object.keys(state.camOverrides)) {
         if (k.startsWith(pfx)) delete state.camOverrides[k];
       }
@@ -1316,7 +1326,7 @@ function renderPreviewStage(container, animCls) {
     state.camDrawer = null;
     state.shouldAnimateStage = false;
     renderStageContent();
-    showToast(`${curSub.title} 已执行 DISP 重置${res.live ? ' (AArch64 VM 实时回调)' : ''}`);
+    showToast(`${targetTitle} 已执行重置${res.live ? ' (AArch64 VM 实时回调)' : ''}`);
   });
 
   mount.querySelectorAll('[data-cam-open-sub]').forEach(el => el.addEventListener('click', () => {
@@ -2879,6 +2889,10 @@ function boot() {
       e.preventDefault();
       if (cmdDlg.open) cmdDlg.close();
       else openCmdPalette();
+    } else if (e.key === 'Escape' && state.camMaximized) {
+      state.camMaximized = false;
+      state.shouldAnimateStage = false;
+      renderStageContent();
     } else if (e.key === 'Escape' && state.mobileInspectorOpen) {
       closeMobileInspector();
     }
