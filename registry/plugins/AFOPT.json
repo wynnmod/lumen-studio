@@ -1,0 +1,20 @@
+{
+  "plugin_id": "AFOPT",
+  "version": "1.1.0",
+  "core_abi_min": 11,
+  "verify_tier": "qemu_verified",
+  "category": "af",
+  "asset_tier": "pure_source",
+  "load_priority": 60,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "相位追焦防抽风与马达提速",
+  "title_en": "PDAF Priority & Z-Axis Predictor",
+  "summary": "相位对焦优先抑制 DFD 抽风、提升镜头马达跟手响应与 Z 轴迎面预判；自动识别 af65_active 与 aifocus_link 协同避让。",
+  "menu_path": "Lumen → 拍摄 → 相位追焦与马达",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/af_opt"
+}

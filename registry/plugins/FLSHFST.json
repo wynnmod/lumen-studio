@@ -1,0 +1,20 @@
+{
+  "plugin_id": "FLSHFST",
+  "version": "1.3.0",
+  "core_abi_min": 8,
+  "verify_tier": "hw_verified",
+  "category": "shoot",
+  "asset_tier": "pure_source",
+  "load_priority": 40,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "闪光灯连拍提速与 120Hz 升频",
+  "title_en": "Flash Fast & 120Hz Refresh Boost",
+  "summary": "手动闪光灯机械快门连拍提速至实测 7.30 fps（14 ms 帘幕下限、快通道、同步复用），提供取景 120Hz 升频与连拍帧率 HUD。",
+  "menu_path": "Lumen → 拍摄 → 闪光提速；显示 → 连拍帧率",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/flash_fast"
+}

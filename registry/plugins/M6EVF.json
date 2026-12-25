@@ -1,0 +1,20 @@
+{
+  "plugin_id": "M6EVF",
+  "version": "1.0.4",
+  "core_abi_min": 11,
+  "verify_tier": "qemu_verified",
+  "category": "display",
+  "asset_tier": "pure_source",
+  "load_priority": 45,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "旁轴风格动态取景框线",
+  "title_en": "Rangefinder EVF Framelines",
+  "summary": "在 EVF/LCD 叠加旁轴动态取景框线、可调径向暗角与精准电量百分比，链式挂载 eglSwapBuffers，兼容 THM1 主题色板。",
+  "menu_path": "Lumen → 显示 → 旁轴风格取景器",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/m6_evf"
+}

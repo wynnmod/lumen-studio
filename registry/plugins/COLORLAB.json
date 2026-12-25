@@ -1,0 +1,20 @@
+{
+  "plugin_id": "COLORLAB",
+  "version": "1.1.0",
+  "core_abi_min": 11,
+  "verify_tier": "qemu_verified",
+  "category": "quality",
+  "asset_tier": "pure_source",
+  "load_priority": 45,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "机内专业调色台（17³ 3D LUT）",
+  "title_en": "In-Camera Color Lab",
+  "summary": "机内硬件 R2Y 17³ 3D LUT 实时编辑、LTM 清晰度、8 通道 HSL、五区影调与 .cube 导出，支持 THM1 实时主题联动与触控滑块。",
+  "menu_path": "Lumen → 画质 → 专业调色台",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/color_lab"
+}

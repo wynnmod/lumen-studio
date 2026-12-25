@@ -1,0 +1,20 @@
+{
+  "plugin_id": "AF65",
+  "version": "1.0.2",
+  "core_abi_min": 11,
+  "verify_tier": "qemu_verified",
+  "category": "af",
+  "asset_tier": "pure_source",
+  "load_priority": 49,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "KF2 卡尔曼闭环追焦",
+  "title_en": "dt-Aware KF2 Closed-Loop AF",
+  "summary": "dt 感知定点数双状态卡尔曼闭环追焦，降低高速运动跟焦拖尾；自动发布 af65_active 服务供 AFOPT 避让。",
+  "menu_path": "Lumen → 拍摄 → KF2 闭环追焦",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/af65_kf2"
+}

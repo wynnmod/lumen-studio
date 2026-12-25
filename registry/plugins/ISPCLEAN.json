@@ -1,0 +1,20 @@
+{
+  "plugin_id": "ISPCLEAN",
+  "version": "1.5.0",
+  "core_abi_min": 8,
+  "verify_tier": "hw_verified",
+  "category": "quality",
+  "asset_tier": "pure_source",
+  "load_priority": 40,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "ISP 画质净化与 6K 时限解除",
+  "title_en": "ISP Clean & Recording Limit",
+  "summary": "30 处 ISP 降噪/锐化站点可视化调节（Safe B1 等预设），并独立控制 5.9K/6K 30 分钟录制时限解除。",
+  "menu_path": "Lumen → 画质；拍摄 → 解除 6K 时限",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/isp_clean"
+}

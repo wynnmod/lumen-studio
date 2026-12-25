@@ -1,0 +1,28 @@
+{
+  "plugin_id": "REIDPLUS",
+  "version": "1.1.0",
+  "core_abi_min": 11,
+  "verify_tier": "qemu_verified",
+  "category": "af",
+  "asset_tier": "pure_source",
+  "load_priority": 47,
+  "default_off": true,
+  "requires": [],
+  "conflicts": [
+    "REIDSTK"
+  ],
+  "fw_reqs": [
+    "FOCUSPLUS_8SLOT"
+  ],
+  "aux_files": [
+    "\\LUMIX\\REID.BIN",
+    "\\LUMIX\\FACE.BIN (可选)",
+    "\\LUMIX\\WIFISRV.ELF (可选)"
+  ],
+  "title_zh": "双模态人脸+半身 ReID 与常驻人脸库",
+  "title_en": "Dual-Modal ReID & Face Library",
+  "summary": "支持摇杆/触屏选人与常驻人脸库（可选配 FACE.BIN 与 CPU3 算力 WIFISRV.ELF）；与 REIDSTK 共享 VIP 队列，运行期自动互斥。",
+  "menu_path": "Lumen → 拍摄 → 人物重识别 / 人脸库",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/reid_plus"
+}

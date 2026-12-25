@@ -1,0 +1,29 @@
+name: Validate Plugin Registry
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "registry/**"
+      - "scripts/**"
+      - "binary_inspect.js"
+      - "lumen_vm.js"
+  pull_request:
+    paths:
+      - "registry/**"
+      - "scripts/**"
+      - "binary_inspect.js"
+      - "lumen_vm.js"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate registry manifests, index, and release downloads
+        run: node scripts/validate_registry.mjs --check-index --verify-downloads
