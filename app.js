@@ -1059,7 +1059,7 @@ async function loadDroppedLmdIntoPreview(file) {
     const stem = (parsed.header?.modName || file.name.replace(/\.LMD$/i, '')).toUpperCase();
     const isCustom = !pluginById.has(stem);
     const entry = registerLiveLmdBinary(bytes, file.name, { isCustom });
-    showToast(`AArch64 VM 已实时解析 ${entry.filename}：${formatHookProvenance(entry.descriptor)}`);
+    showToast(`已载入 ${entry.filename}`);
     jumpToPluginPreview(entry.id);
   } catch (err) {
     showToast(`解析 .LMD 失败：${err.message || err}`);
@@ -1328,7 +1328,7 @@ function renderPreviewStage(container, animCls) {
     state.camDrawer = null;
     state.shouldAnimateStage = false;
     renderStageContent();
-    showToast(`${targetTitle} 已执行重置${res.live ? ' (AArch64 VM 实时回调)' : ''}`);
+    showToast(`${targetTitle} 已重置`);
   });
 
   mount.querySelectorAll('[data-cam-open-sub]').forEach(el => el.addEventListener('click', () => {
@@ -1372,7 +1372,7 @@ function renderPreviewStage(container, animCls) {
     const liveRes = invokeLivePluginAction(row._plugin, row.origIdx, OSD_ACT_TOGGLE);
     state.shouldAnimateStage = false;
     renderStageContent();
-    showToast(`已触发动作行「${row.label}」${liveRes.live ? ` (VM on_action rc=${liveRes.rc})` : ''}`);
+    showToast(`已执行「${row.label}」`);
   }));
 
   mount.querySelectorAll('[data-cam-open-drawer]').forEach(el => el.addEventListener('click', () => {
@@ -1403,7 +1403,7 @@ function renderPreviewStage(container, animCls) {
     state.camDrawer = null;
     state.shouldAnimateStage = false;
     renderStageContent();
-    showToast(`已选择：${chosenLabel}${liveRes.live ? ' (AArch64 VM 实机执行)' : ''}`);
+    showToast(`已选择：${chosenLabel}`);
   }));
 }
 
@@ -2212,8 +2212,8 @@ function renderPreviewInspector(pane) {
             return `
               <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${esc(e.id)}">
                 <div style="min-width:0;">
-                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(e.descriptor.tabTitle || e.id)} <span class="status-dot-tag is-ok" style="margin-left:4px;">自定义 VM</span></div>
-                  <div class="mono muted" style="font-size:11px;">${esc(e.filename)} · ${e.descriptor.mounts.length} 挂载</div>
+                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(e.descriptor.tabTitle || e.id)} <span class="status-dot-tag is-ok" style="margin-left:4px;">本地</span></div>
+                  <div class="mono muted" style="font-size:11px;">${esc(e.filename)}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;">
                   <label class="switch" aria-label="预览启用 ${esc(e.id)}" onclick="event.stopPropagation()">
@@ -2228,13 +2228,11 @@ function renderPreviewInspector(pane) {
           ${PLUGIN_CATALOG.map(p => {
             const on = enabledIds.has(p.id);
             const isHl = p.id === state.selectedPluginId;
-            const hd = getPluginHookDescriptor(p.id);
-            const hookTag = hd?.mounts?.length ? `osd_mount(${hd.mounts.length})` : (hd?.photoStyles?.length ? 'ps_mgr' : (hd?.hooks?.servicesRegistered?.length ? 'service' : 'stock'));
             return `
               <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${p.id}">
                 <div style="min-width:0;">
                   <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.nameZh)}</div>
-                  <div class="mono muted" style="font-size:11px;">${esc(p.filename)} · ${esc(hd?.isLiveVm ? 'LIVE VM' : hookTag)}</div>
+                  <div class="mono muted" style="font-size:11px;">${esc(p.filename)}</div>
                 </div>
                 <label class="switch" aria-label="预览启用 ${esc(p.id)}" onclick="event.stopPropagation()">
                   <input type="checkbox" data-prev-check="${p.id}" ${on ? 'checked' : ''}>
@@ -2648,7 +2646,7 @@ function renderBinaryInspectorPane(pane) {
     if (!state.inspectedBytes || !res?.filename) return;
     const stem = (res.header?.modName || res.filename.replace(/\.LMD$/i, '')).toUpperCase();
     const entry = registerLiveLmdBinary(state.inspectedBytes, res.filename, { isCustom: !pluginById.has(stem) });
-    showToast(`VM 实时解析 ${entry.filename}：${formatHookProvenance(entry.descriptor)}`);
+    showToast(`已载入 ${entry.filename}`);
     jumpToPluginPreview(entry.id);
   });
   pane.querySelector('#insp-dl-sample')?.addEventListener('click', () => {
@@ -2814,7 +2812,7 @@ function openConnModal() {
         }
       }
       modal.close();
-      showToast(`已挂载 ${scanned.rootHandle.name}${vmLoaded ? ` · VM 实时解析了 ${vmLoaded} 枚卡上 .LMD 菜单钩子` : ''}`);
+      showToast(`已挂载 ${scanned.rootHandle.name}${vmLoaded ? ` · 已读取 ${vmLoaded} 枚卡上插件` : ''}`);
       renderApp();
     } catch (err) {
       if (err.name !== 'AbortError') showToast(err.message || '打开目录失败');

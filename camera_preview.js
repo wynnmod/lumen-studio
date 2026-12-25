@@ -140,21 +140,16 @@ export function inferPluginSurface(desc) {
 }
 
 export function formatHookProvenance(desc) {
-  if (!desc) return '未解析钩子';
+  if (!desc) return '';
   const parts = [];
-  if (desc.isLiveVm) parts.push('实时 AArch64 VM');
-  else parts.push(desc.hookStage === 'S2_CALLSITE' ? 'AArch64 调用点解析' : 'AArch64 VM 钩子执行');
   const h = desc.hooks || {};
-  if (h.osdRegisterPage) parts.push(`osd_register_page(${desc.rows?.zh?.length || 0}行)`);
+  if (h.osdRegisterPage) parts.push(`osd_register_page(${desc.rows?.zh?.length || 0})`);
   if (h.osdMountCount) parts.push(`osd_mount(${h.osdMountCount})`);
-  else if (desc.genericFallback) parts.push('通用扩展页回退');
   if (h.osdRegisterHud) parts.push('osd_register_hud');
   if (h.osdRegisterOverlay) parts.push('osd_register_overlay');
-  if (h.psMgrStyles) parts.push(`ps_mgr.register_style(${h.psMgrStyles})`);
-  if (h.servicesRegistered?.length) parts.push(`svc:${h.servicesRegistered.join(',')}`);
-  if (!h.osdRegisterPage && !h.psMgrStyles && !h.servicesRegistered?.length) {
-    parts.push('原厂菜单/固件钩子');
-  }
+  if (h.psMgrStyles) parts.push(`ps_mgr(${h.psMgrStyles})`);
+  if (h.servicesRegistered?.length) parts.push(`service:${h.servicesRegistered.join(',')}`);
+  if (!parts.length) parts.push('native');
   return parts.join(' · ');
 }
 
@@ -569,7 +564,7 @@ export function buildActiveLumenMenu(enabledIds, {
         type: 'info',
         icon: d?.mounts?.[0]?.icon || (d?.photoStyles?.length ? 'color' : 'chip'),
         label: `${id}.LMD`,
-        value: d?.isLiveVm ? (isZh ? '实时 VM' : 'Live VM') : (isZh ? '已加载' : 'Loaded'),
+        value: d?.isLiveVm ? (isZh ? '本地' : 'Local') : (isZh ? '已启用' : 'Enabled'),
         note: formatHookProvenance(d),
         _plugin: id,
       };
@@ -607,14 +602,14 @@ export function renderMiniCameraPreview(pluginId, themeId = 1, lang = 'zh') {
         <div class="cam-stock-screen">
           <div class="cam-stock-head">
             <span class="cam-stock-pill">PS_MGR</span>
-            <span>${isZh ? '原厂照片格调 (register_style 钩子)' : 'Stock Photo Style'}</span>
+            <span>${isZh ? '原厂照片格调' : 'Photo Style'}</span>
           </div>
           <div class="cam-ps-strip" style="grid-template-columns:repeat(4, 1fr);">
             ${tiles.map(it => `
               <div class="cam-ps-tile ${it.selected ? 'is-sel' : ''}">
                 <div class="cam-ps-code">${esc(it.code)}</div>
                 <div class="cam-ps-name">${esc(it.name)}</div>
-                ${it.injected ? '<span class="cam-ps-tag">Hook</span>' : ''}
+                ${it.injected ? '<span class="cam-ps-tag">Lumen</span>' : ''}
               </div>
             `).join('')}
           </div>
@@ -646,11 +641,10 @@ export function renderMiniCameraPreview(pluginId, themeId = 1, lang = 'zh') {
       const svcs = desc.hooks?.servicesRegistered || [];
       heading = `${pluginId}.LMD`;
       rows = [
-        { type: 'info', icon: 'chip', label: isZh ? '注册服务' : 'Services', value: svcs.length ? svcs.join(', ') : (isZh ? '原厂钩子' : 'Stock Hook') },
-        { type: 'info', icon: 'protect', label: isZh ? '核心钩子' : 'Hooks', value: `mount=${desc.hooks?.osdMountCount || 0} gset=${desc.hooks?.guardedSettingsCount || 0}` },
-        { type: 'info', icon: 'pulse', label: isZh ? '解析源' : 'Source', value: desc.isLiveVm ? 'Live VM' : 'AArch64 VM' },
+        { type: 'info', icon: 'chip', label: isZh ? '注册服务' : 'Services', value: svcs.length ? svcs.join(', ') : (isZh ? '原厂菜单' : 'Native Menu') },
+        { type: 'info', icon: 'protect', label: isZh ? '状态' : 'Status', value: isZh ? '后台运行' : 'Active' },
       ];
-      caption = formatHookProvenance(desc);
+      caption = svcs.length ? (isZh ? `后台服务 · ${svcs.join(', ')}` : `Service · ${svcs.join(', ')}`) : (isZh ? '系统扩展' : 'System Extension');
     }
 
     screenHtml = `
@@ -732,8 +726,8 @@ export function renderFullCameraPreview({
     return `
       <div class="lcd-bezel is-full">
         <div class="lcd-brand-strip">
-          <span>LUMIX S5M2 · LiveView 钩子叠加预览 (osd_register_hud + osd_register_overlay)</span>
-          <span class="mono">${hudPills.length} HUD · ${overlayPlugins.length} Overlay 钩子</span>
+          <span>LUMIX S5M2 · LiveView 叠加预览</span>
+          <span class="mono">${hudPills.length} HUD · ${overlayPlugins.length} 叠加</span>
         </div>
         <div class="lcd-screen">
           <div class="cam-lv-screen">
@@ -745,12 +739,12 @@ export function renderFullCameraPreview({
               `).join('')}
               ${overlayBoxes.length === 0 && overlayPlugins.length > 0 ? `
                 <div class="cam-af-box" style="left:36%;top:22%;width:28%;height:46%;">
-                  <span>${esc(overlayPlugins.join(' · '))} (osd_register_overlay 已就绪)</span>
+                  <span>${esc(overlayPlugins.join(' · '))}</span>
                 </div>
               ` : ''}
               <div class="cam-lv-top">
                 <span>M · ${esc(psTag)}</span>
-                <span class="cam-lv-pill">${esc(hudPills.length ? hudPills.map(x => x.text).join(' ｜ ') : (isZh ? '已启用插件暂未输出 HUD 文本（含 osd_register_hud 的插件会自动出现）' : 'No active osd_register_hud pills'))}</span>
+                <span class="cam-lv-pill">${esc(hudPills.length ? hudPills.map(x => x.text).join(' ｜ ') : (isZh ? '当前未启用 HUD 状态栏插件' : 'No active HUD status pills'))}</span>
                 <span>AF-C</span>
               </div>
               <div class="cam-lv-bottom">
@@ -780,14 +774,14 @@ export function renderFullCameraPreview({
     ];
     if (tiles.length < 5) tiles.push({ code: 'LIKE7', name: 'Like709', selected: false, injected: false });
     const footNote = registeredStyles.length
-      ? `由 ps_mgr->register_style(&desc) 动态捕获 ${registeredStyles.length} 组格调：${registeredStyles.map(s => `${s.title} (#${s.styleId}, ${s.lutSize} B LUT)`).join(' · ')}`
-      : (isZh ? '当前启用集合中无插件调用 ps_mgr->register_style()，显示原厂默认照片格调' : 'No enabled plugin called ps_mgr->register_style()');
+      ? `已添加 ${registeredStyles.length} 组照片格调：${registeredStyles.map(s => `${s.title} (#${s.styleId})`).join(' · ')}`
+      : (isZh ? '当前未勾选扩展照片格调插件，显示原厂默认格调' : 'No extra Photo Style plugins enabled');
 
     return `
       <div class="lcd-bezel is-full">
         <div class="lcd-brand-strip">
-          <span>LUMIX S5M2 · 原厂照片格调 (由 ps_mgr->register_style 钩子生成)</span>
-          <span class="mono">${registeredStyles.length} 项动态注入</span>
+          <span>LUMIX S5M2 · 原厂照片格调</span>
+          <span class="mono">${registeredStyles.length} 项扩展</span>
         </div>
         <div class="lcd-screen">
           <div class="cam-stock-screen">
@@ -800,7 +794,7 @@ export function renderFullCameraPreview({
                 <div class="cam-ps-tile ${it.selected ? 'is-sel' : ''}">
                   <div class="cam-ps-code">${esc(it.code)}</div>
                   <div class="cam-ps-name">${esc(it.name)}</div>
-                  ${it.injected ? '<span class="cam-ps-tag">Hook</span>' : ''}
+                  ${it.injected ? '<span class="cam-ps-tag">Lumen</span>' : ''}
                 </div>
               `).join('')}
             </div>
@@ -811,12 +805,12 @@ export function renderFullCameraPreview({
     `;
   }
 
-  // ---- Surface C: Live Core ABI Hook Provenance Matrix ----
+  // ---- Surface C: Registered Menu & Service Overview ----
   if (previewSurface === 'stock_rec') {
     const hookRows = enabledDescs.map(d => ({
       id: d.id,
-      badge: d.isLiveVm ? 'LIVE VM' : (d.hookStage === 'S2_CALLSITE' ? 'CALLSITE' : 'AARCH64'),
-      title: `${d.id}.LMD (${d.mounts?.length || 0} mounts · ${d.rows?.zh?.length || 0} rows)`,
+      badge: d.isLiveVm ? (isZh ? '本地' : 'LOCAL') : (d.mounts?.length ? 'OSD' : (d.photoStyles?.length ? 'PS' : 'SVC')),
+      title: `${d.id}.LMD (${d.mounts?.length || 0} 菜单挂载 · ${d.rows?.zh?.length || 0} 行)`,
       sub: formatHookProvenance(d),
       injected: Boolean(d.mounts?.length || d.photoStyles?.length || d.hooks?.servicesRegistered?.length),
       sel: d.id === highlightPluginId,
@@ -831,15 +825,15 @@ export function renderFullCameraPreview({
         <div class="lcd-screen">
           <div class="cam-stock-screen">
             <div class="cam-stock-head">
-              <span class="cam-stock-pill">HOOKS</span>
-              <span>${isZh ? 'Lumen Core ABI v15 实时注册表 (osd_register_page / osd_mount / service / ps_mgr)' : 'Lumen Core ABI v15 Live Registration Table'}</span>
+              <span class="cam-stock-pill">CORE</span>
+              <span>${isZh ? '已启用的菜单入口与后台服务' : 'Registered Menus & Services'}</span>
             </div>
             <div class="cam-rec-list" style="overflow-y:auto;max-height:100%;">
               ${hookRows.length === 0 ? `<div class="cam-empty">${isZh ? '暂无已勾选插件' : 'No plugins enabled'}</div>` : hookRows.map(it => `
                 <div class="cam-rec-row ${it.sel ? 'is-sel' : ''}">
                   <span class="cam-rec-tile">${esc(it.badge)}</span>
                   <div class="cam-rec-meta">
-                    <div>${esc(it.title)} ${it.injected ? '<span class="cam-ps-tag">Hook</span>' : ''}</div>
+                    <div>${esc(it.title)}</div>
                     <div class="cam-rec-sub mono">${esc(it.sub)}</div>
                   </div>
                 </div>
@@ -891,7 +885,6 @@ export function renderFullCameraPreview({
           <div class="lm-title">
             <h1>${lmWord(heading)}</h1>
           </div>
-          ${sub?.isLiveVm ? `<span class="lm-vm-pill">${esc(sub.pluginId)} · VM</span>` : ''}
           ${hasReset ? `<button class="lm-restore" data-cam-reset-sub="1" type="button" title="${esc(resetTooltip)}">${lmIcon('reset')}${lmWord(isZh ? '重置' : 'Reset')}</button>` : ''}
           <button class="lm-full" data-cam-full="1" type="button" aria-label="${maximized ? '退出全屏' : '放大至全屏'}">
             ${lmIcon(maximized ? 'shrink' : 'expand')}
