@@ -478,6 +478,8 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   font-weight: 700;
   letter-spacing: -0.02em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stage-bar-right {
@@ -646,7 +648,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   transition: background-color 140ms var(--ease), color 140ms var(--ease);
 }
 .icon-btn:hover { background: var(--bg-card); color: var(--ink); }
-.icon-btn.insp-close-mobile { display: none; }
+.icon-btn.insp-close-mobile, .btn-secondary.insp-close-mobile { display: none; }
 .icon-btn.mobile-only { display: none; }
 
 .segmented {
@@ -1414,11 +1416,17 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
     width: min(400px, 94vw);
     z-index: 50;
     transform: translateX(100%);
-    transition: transform 220ms var(--ease);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 220ms var(--ease), visibility 220ms var(--ease);
     box-shadow: -16px 0 48px rgba(0, 0, 0, 0.5);
   }
-  .inspector-pane.is-open { transform: translateX(0); }
-  .icon-btn.insp-close-mobile { display: inline-flex; }
+  .inspector-pane.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .icon-btn.insp-close-mobile, .btn-secondary.insp-close-mobile { display: inline-flex; }
 }
 
 @media (max-width: 760px) {
@@ -1462,7 +1470,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
     background: var(--bg-sidebar);
     border-top: 1px solid var(--border);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     z-index: 30;
   }
 
@@ -1478,6 +1486,19 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   .m-tab.is-active { color: var(--accent); font-weight: 600; }
 
   .toast-stack { bottom: 72px; right: 14px; left: 14px; }
+
+  .cam-lumen-shell.is-full { grid-template-columns: 23% 77%; }
+  .cam-lumen-shell.is-full .cam-rail { padding: 6px 4px; gap: 4px; }
+  .cam-lumen-shell.is-full .cam-rail-brand { font-size: 9px; padding: 2px 4px; }
+  .cam-lumen-shell.is-full .cam-rail-item { font-size: 11px; padding: 0 6px; white-space: nowrap; }
+  .cam-lumen-shell.is-full .cam-rail-cnt { display: none; }
+  .cam-lumen-shell.is-full .cam-head { padding: 7px 10px; font-size: 12px; }
+  .cam-lumen-shell.is-full .cam-row { padding: 7px 10px; font-size: 11.5px; }
+  .cam-lumen-shell.is-full .cam-row-note { display: none; }
+  .cam-lumen-shell.is-full .cam-section-row { padding: 4px 10px; font-size: 10px; }
+  .cam-lumen-shell.is-full .cam-cascade-drawer { width: 72%; }
+  .lcd-brand-strip { font-size: 11px; }
+  .batch-dock { bottom: 8px; padding: 10px 12px; }
 }
 
 .cmd-dialog[open], .app-modal[open] {
@@ -1555,6 +1576,693 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   from { background-position: 200% 0; }
   to   { background-position: -200% 0; }
 }
+
+/* =========================================================================
+   AUTHENTIC S5M2 3:2 IN-CAMERA LUMEN LCD PREVIEW (MINI + FULL EMULATOR)
+   ========================================================================= */
+.lcd-mini-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lcd-mini-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lcd-bezel {
+  border-radius: 14px;
+  padding: 8px;
+  background: linear-gradient(155deg, #242730 0%, #111318 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 14px 36px -14px rgba(0, 0, 0, 0.72);
+}
+
+.lcd-bezel.is-full {
+  padding: 12px 14px 14px;
+  border-radius: 18px;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.lcd-brand-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px 8px;
+  font-size: var(--text-meta);
+  color: #9ba3b4;
+}
+
+.lcd-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #0a0a0c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Inside-Camera Lumen Menu (960x640 proportional layout) */
+.cam-lumen-shell {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 22% 78%;
+  background: var(--cam-panel);
+  color: var(--cam-ink);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+
+.cam-rail {
+  background: var(--cam-rail);
+  border-right: 1px solid var(--cam-line);
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  gap: 4px;
+}
+
+.cam-lumen-shell.is-full .cam-rail {
+  padding: 10px 8px;
+  gap: 6px;
+}
+
+.cam-rail-brand {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--cam-muted);
+  padding: 4px 8px 6px;
+}
+
+.cam-rail-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 7px;
+  border-radius: var(--cam-rad);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cam-muted);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.cam-lumen-shell.is-full .cam-rail-item {
+  font-size: var(--text-body);
+  padding: 0 11px;
+}
+
+.cam-rail-item.is-on {
+  background: var(--cam-raised);
+  color: var(--cam-ink);
+  box-shadow: inset 3px 0 0 var(--cam-active), inset 0 0 0 1px var(--cam-line);
+}
+
+.cam-rail-cnt {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--cam-muted);
+}
+
+.cam-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cam-head {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--cam-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  flex: none;
+}
+
+.cam-lumen-shell.is-full .cam-head {
+  padding: 12px 16px;
+  font-size: var(--text-sub);
+}
+
+.cam-head-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-head-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--cam-track);
+  color: var(--cam-muted);
+  flex: none;
+}
+.cam-lumen-shell.is-full .cam-head-tag { font-size: var(--text-meta); padding: 2px 7px; }
+
+.cam-back-btn {
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--cam-raised);
+  border: 1px solid var(--cam-line);
+  color: var(--cam-ink);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  flex: none;
+}
+
+.cam-rows {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.cam-section-row {
+  padding: 4px 10px;
+  background: var(--cam-track);
+  border-bottom: 1px solid var(--cam-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--cam-muted);
+}
+.cam-lumen-shell.is-full .cam-section-row {
+  padding: 6px 16px;
+  font-size: var(--text-meta);
+}
+.cam-section-rule { opacity: 0.78; font-weight: 500; }
+
+.cam-row {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--cam-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  transition: background-color 140ms var(--ease);
+}
+
+.cam-lumen-shell.is-full .cam-row {
+  padding: 11px 16px;
+  font-size: var(--text-body);
+}
+
+.cam-row.is-clickable { cursor: pointer; }
+.cam-row.is-clickable:hover { background: var(--cam-focus); }
+.cam-row.is-highlight {
+  background: var(--cam-focus);
+  box-shadow: inset 3px 0 0 var(--cam-active);
+}
+.cam-row.is-disabled { opacity: 0.55; }
+
+.cam-row-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.cam-row-text { min-width: 0; }
+.cam-row-label {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cam-row-note {
+  font-size: var(--text-meta);
+  color: var(--cam-muted);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-new-pip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--cam-active);
+  color: var(--cam-active-ink);
+  flex: none;
+}
+
+.cam-row-ctrl { flex: none; display: flex; align-items: center; }
+
+.cam-switch {
+  width: 28px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--cam-off);
+  position: relative;
+  display: inline-block;
+  transition: background-color 160ms var(--ease);
+}
+.cam-lumen-shell.is-full .cam-switch { width: 38px; height: 20px; }
+.cam-switch.is-on { background: var(--cam-active); }
+.cam-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--cam-panel);
+  transition: transform 200ms var(--spring);
+}
+.cam-lumen-shell.is-full .cam-switch-knob { width: 16px; height: 16px; }
+.cam-switch.is-on .cam-switch-knob { transform: translateX(13px); }
+.cam-lumen-shell.is-full .cam-switch.is-on .cam-switch-knob { transform: translateX(18px); }
+
+.cam-segs {
+  display: inline-flex;
+  background: var(--cam-track);
+  border: 1px solid var(--cam-line);
+  border-radius: var(--cam-rad);
+  padding: 1.5px;
+  gap: 2px;
+}
+.cam-seg {
+  padding: 2px 5px;
+  border-radius: calc(var(--cam-rad) - 2px);
+  font-size: 9.5px;
+  color: var(--cam-muted);
+  cursor: pointer;
+}
+.cam-lumen-shell.is-full .cam-seg { padding: 3px 9px; font-size: var(--text-meta); }
+.cam-seg.is-on {
+  background: var(--cam-active);
+  color: var(--cam-active-ink);
+  font-weight: 700;
+}
+
+.cam-meter { display: inline-flex; gap: 3px; }
+.cam-meter-cell {
+  width: 10px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--cam-off);
+}
+.cam-lumen-shell.is-full .cam-meter-cell { width: 14px; height: 9px; }
+.cam-meter-cell.is-on { background: var(--cam-active); }
+
+.cam-val { color: var(--cam-muted); font-size: inherit; }
+.cam-val.is-accent { color: var(--cam-active); font-weight: 600; }
+.cam-val-arrow { display: inline-flex; align-items: center; gap: 5px; color: var(--cam-muted); }
+.cam-chev { font-size: 1.2em; line-height: 1; color: var(--cam-active); }
+
+.cam-badge-muted {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--cam-line);
+  font-size: 10px;
+  color: var(--cam-muted);
+}
+.cam-lumen-shell.is-full .cam-badge-muted { font-size: var(--text-meta); }
+
+.cam-face-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 10px;
+  flex: none;
+}
+.cam-lumen-shell.is-full .cam-face-dot { width: 30px; height: 30px; font-size: 12px; }
+
+.cam-empty {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--cam-muted);
+  font-size: var(--text-body);
+}
+
+/* Simulated Right-Hand Cascade Drawer inside Camera LCD */
+.cam-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.44);
+  z-index: 4;
+}
+.cam-cascade-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 58%;
+  z-index: 5;
+  background: var(--cam-panel);
+  border-left: 1px solid var(--cam-line);
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  animation: inspIn 180ms var(--ease) both;
+}
+.cam-drawer-head {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--cam-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: var(--text-body);
+}
+.cam-drawer-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cam-drawer-opt {
+  padding: 9px 11px;
+  border-radius: var(--cam-rad);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-body);
+  color: var(--cam-ink);
+  text-align: left;
+}
+.cam-drawer-opt:hover { background: var(--cam-focus); }
+.cam-drawer-opt.is-on {
+  background: var(--cam-active);
+  color: var(--cam-active-ink);
+  font-weight: 700;
+}
+
+/* Authentic Panasonic Stock Menu & LiveView Overlay Previews */
+.cam-stock-screen {
+  width: 100%;
+  height: 100%;
+  background: #08090b;
+  color: #f2f2f2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+.cam-stock-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border-bottom: 1px solid #2b2e35;
+  padding-bottom: 7px;
+}
+.cam-stock-pill {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #ffe400;
+  color: #111;
+  font-size: 10px;
+  font-weight: 800;
+}
+.cam-ps-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: auto 0;
+}
+.cam-ps-tile {
+  padding: 8px 4px;
+  border-radius: 5px;
+  background: #16181e;
+  border: 1px solid #2c303a;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.cam-ps-tile.is-sel {
+  border-color: #ffe400;
+  background: #2b270e;
+  box-shadow: 0 0 0 1px #ffe400;
+}
+.cam-ps-code { font-family: var(--font-mono); font-size: 11px; font-weight: 800; }
+.cam-ps-name { font-size: 10px; color: #c8cdd8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cam-ps-tag {
+  font-size: 9px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 94, 26, 0.25);
+  color: #ff8c57;
+  font-weight: 700;
+}
+.cam-stock-foot {
+  font-size: 11px;
+  color: #ffe400;
+  border-top: 1px solid #2b2e35;
+  padding-top: 6px;
+}
+
+.cam-rec-list { display: flex; flex-direction: column; gap: 5px; margin: auto 0; }
+.cam-rec-row {
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: #14161b;
+  border: 1px solid #292d36;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+.cam-rec-row.is-sel { border-color: #ffe400; background: #26220d; }
+.cam-rec-tile {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 3px;
+  border: 1px solid #6a7080;
+  white-space: nowrap;
+}
+.cam-rec-meta { min-width: 0; }
+.cam-rec-sub { font-size: 10px; color: #9ea6b6; }
+
+/* Simulated LiveView Scene + EVF / ReID Overlay */
+.cam-lv-screen { width: 100%; height: 100%; background: #090b0f; }
+.cam-lv-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(92, 130, 175, 0.26), rgba(14, 18, 26, 0.92) 72%),
+    linear-gradient(180deg, #1b2433 0%, #10151d 55%, #0c0e13 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 14px;
+  color: #f6f8fc;
+  font-family: var(--font-mono);
+}
+.cam-lv-scene.has-vignette::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(0, 0, 0, 0.72) 100%);
+}
+.cam-lv-top, .cam-lv-bottom {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.cam-lv-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(15, 17, 22, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffe400;
+  font-weight: 700;
+}
+.cam-rf-frame {
+  position: absolute;
+  inset: 17% 17%;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  border-radius: 2px;
+  z-index: 2;
+}
+.cam-rf-tag {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.cam-af-box {
+  position: absolute;
+  border: 2px solid #2dd482;
+  border-radius: 4px;
+  z-index: 2;
+  box-shadow: 0 0 18px rgba(45, 212, 130, 0.35);
+}
+.cam-af-box span {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #2dd482;
+  color: #08150f;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Theme Swatch Selector inside Preview Right Inspector */
+.theme-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.theme-swatch-btn {
+  padding: 8px 10px;
+  border-radius: var(--rad-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-meta);
+  font-weight: 500;
+  transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
+}
+.theme-swatch-btn:hover { border-color: var(--border-strong); }
+.theme-swatch-btn.is-on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  flex: none;
+}
+
+.preview-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.preview-check-row {
+  padding: 7px 10px;
+  border-radius: var(--rad-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+.preview-check-row:hover { border-color: var(--border-strong); }
+.preview-check-row.is-hl { border-color: var(--accent); background: var(--accent-soft); }
+
+/* Batch Selection Checkbox on Plugin Cards + Floating Glass Batch Dock */
+.p-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: transparent;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 180ms var(--spring), color 150ms var(--ease);
+}
+.p-check:hover { border-color: var(--accent); transform: scale(1.06); }
+.p-check.is-checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 3px 10px -2px var(--accent-ring);
+  transform: scale(1.04);
+}
+.p-check .ic { width: 14px; height: 14px; stroke-width: 2.4; }
+
+.p-card.is-batched {
+  border-color: rgba(255, 94, 26, 0.45);
+}
+
+.batch-dock {
+  position: sticky;
+  bottom: 14px;
+  z-index: 15;
+  margin-top: 18px;
+  padding: 12px 16px;
+  border-radius: var(--rad-lg);
+  background: var(--bg-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--accent-ring);
+  box-shadow: 0 18px 46px -10px rgba(0, 0, 0, 0.58), var(--border-highlight);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  animation: toastIn 220ms var(--spring) both;
+}
+
+.batch-dock-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.batch-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.preset-pill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.preset-pill-btn {
+  padding: 7px 10px;
+  border-radius: var(--rad-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  text-align: left;
+  transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
+}
+.preset-pill-btn:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
+.preset-pill-btn.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

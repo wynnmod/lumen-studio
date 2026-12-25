@@ -31,6 +31,14 @@ import {
   writeRealSdFileWithVerify,
 } from './binary_inspect.js';
 
+import {
+  LUMEN_CAMERA_THEMES,
+  PLUGIN_UI_MODELS,
+  buildActiveLumenMenu,
+  renderFullCameraPreview,
+  renderMiniCameraPreview,
+} from './camera_preview.js';
+
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
 const pluginById = new Map(PLUGIN_CATALOG.map(p => [p.id, p]));
@@ -65,7 +73,7 @@ function getPluginIcon(plugin) {
 }
 
 // ---- Application State ----
-const VALID_VIEWS = ['market', 'sd', 'firmware', 'inspector'];
+const VALID_VIEWS = ['market', 'preview', 'sd', 'firmware', 'inspector'];
 
 const state = {
   view: 'market',
@@ -81,6 +89,17 @@ const state = {
   search: '',
   selectedPluginId: 'REC_MGR',
   pickedVersionIdx: 0,
+
+  // In-Camera Lumen Preview & Batch Selection State
+  camThemeId: 2, // 信号橙灰 Slate Orange
+  camActiveCat: 'shoot',
+  camActiveSubKey: null,
+  camSurface: 'lumen', // 'lumen' | 'liveview' | 'stock_ps' | 'stock_rec'
+  camDrawer: null,
+  camOverrides: {},
+  batchIds: new Set(['REC_MGR', 'COLORLAB', 'REIDPLUS', 'M6EVF']), // pre-seeded sample batch users can tweak or clear!
+  previewCustomIds: null, // null = follow SD card enabled; Set = exact batch preview set
+  activePresetTag: '',
 
   // SD view state
   sdSelectedId: 'REC_MGR',
@@ -578,10 +597,11 @@ function renderSidebar() {
 
   // 2. Primary App Navigation
   const navItems = [
-    { id: 'market',    icon: 'ic-grid', label: '探索插件',   badge: `${PLUGIN_CATALOG.length}`, accent: false },
-    { id: 'sd',        icon: 'ic-card', label: '已装与队列', badge: updatables.length ? `${updatables.length} 更新` : `${dev.installed.length}`, accent: updatables.length > 0 },
-    { id: 'firmware',  icon: 'ic-chip', label: 'SD 固件刷写', badge: dev.sdFirmware?.present ? dev.sdFirmware.fwVersion : '空', accent: false },
-    { id: 'inspector', icon: 'ic-hex',  label: '二进制检测', badge: 'LMET', accent: false },
+    { id: 'market',    icon: 'ic-grid',   label: '探索插件',   badge: state.batchIds.size ? `已选 ${state.batchIds.size}` : `${PLUGIN_CATALOG.length}`, accent: state.batchIds.size > 0 },
+    { id: 'preview',   icon: 'ic-camera', label: '机内预览',   badge: `${getPreviewEnabledIds().length} 生效`, accent: Boolean(state.previewCustomIds) },
+    { id: 'sd',        icon: 'ic-card',   label: '已装与队列', badge: updatables.length ? `${updatables.length} 更新` : `${dev.installed.length}`, accent: updatables.length > 0 },
+    { id: 'firmware',  icon: 'ic-chip',   label: 'SD 固件刷写', badge: dev.sdFirmware?.present ? dev.sdFirmware.fwVersion : '空', accent: false },
+    { id: 'inspector', icon: 'ic-hex',    label: '二进制检测', badge: 'LMET', accent: false },
   ];
 
   const navEl = document.getElementById('side-nav');
@@ -653,7 +673,7 @@ function renderSidebar() {
 
   // 5. Mobile Bottom Tab Bar
   const mBar = document.getElementById('mobile-tabbar');
-  const mLabels = { market: '市场', sd: '已装', firmware: '固件', inspector: '检测' };
+  const mLabels = { market: '市场', preview: '预览', sd: '已装', firmware: '固件', inspector: '检测' };
   mBar.innerHTML = navItems.map(n => `
     <button class="m-tab ${state.view === n.id ? 'is-active' : ''}" data-m-view="${n.id}" type="button">
       <svg class="ic" aria-hidden="true"><use href="#${n.icon}"/></svg>
@@ -674,6 +694,7 @@ function renderStageBar() {
   const updatables = getUpdatablePlugins();
   const titles = {
     market: '探索插件',
+    preview: 'Lumen 机内界面预览',
     sd: 'SD 卡与启动队列',
     firmware: 'SD 固件刷写',
     inspector: 'LMET 二进制检测器',
@@ -688,6 +709,15 @@ function renderStageBar() {
         <button class="seg-btn ${state.compatFilter === 'updates' ? 'is-active' : ''}" data-cf="updates" type="button">更新${updatables.length ? ` (${updatables.length})` : ''}</button>
       </div>
       ${updatables.length > 0 ? `<button class="btn-primary btn-sm" id="bar-update-all" type="button">更新全部</button>` : ''}
+    `;
+  } else if (state.view === 'preview') {
+    contextualControls = `
+      <div class="segmented desktop-seg" role="tablist" aria-label="相机画面模式">
+        <button class="seg-btn ${state.camSurface === 'lumen' ? 'is-active' : ''}" data-cam-surf="lumen" type="button">Lumen 菜单</button>
+        <button class="seg-btn ${state.camSurface === 'liveview' ? 'is-active' : ''}" data-cam-surf="liveview" type="button">取景器叠加</button>
+        <button class="seg-btn ${state.camSurface === 'stock_ps' ? 'is-active' : ''}" data-cam-surf="stock_ps" type="button">照片格调</button>
+        <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" data-cam-surf="stock_rec" type="button">录制质量</button>
+      </div>
     `;
   } else if (state.view === 'sd') {
     contextualControls = `
@@ -740,6 +770,12 @@ function renderStageBar() {
   });
   document.getElementById('btn-cmd-open')?.addEventListener('click', openCmdPalette);
 
+  bar.querySelectorAll('[data-cam-surf]').forEach(b => b.addEventListener('click', () => {
+    state.camSurface = b.dataset.camSurf;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderApp();
+  }));
   bar.querySelectorAll('[data-cf]').forEach(b => b.addEventListener('click', () => {
     state.compatFilter = b.dataset.cf;
     state.shouldAnimateStage = false;
@@ -796,11 +832,321 @@ function renderStageContent() {
   const animCls = state.shouldAnimateStage ? 'stage-enter' : '';
 
   if (state.view === 'market') renderMarketStage(scroll, animCls);
+  else if (state.view === 'preview') renderPreviewStage(scroll, animCls);
   else if (state.view === 'sd') renderSdStage(scroll, animCls);
   else if (state.view === 'firmware') renderFirmwareStage(scroll, animCls);
   else if (state.view === 'inspector') renderInspectorStage(scroll, animCls);
 
   state.shouldAnimateStage = false;
+}
+
+const PREVIEW_BUNDLES = {
+  cinema:  { label: '电影视频套', ids: ['PS_MGR', 'LITE60', 'CINEA2', 'LOGC3', 'PRORES', 'REC_MGR', 'LUTPLUS'] },
+  af:      { label: '人像追焦套', ids: ['AF_PLUS', 'REIDPLUS', 'AF65', 'AFOPT', 'FLSHFST', 'SHUTTER'] },
+  color:   { label: '色彩调色套', ids: ['PS_MGR', 'CINEA2', 'LOGC3', 'ISPCLEAN', 'COLORLAB', 'LUTPLUS', 'M6EVF'] },
+  minimal: { label: '极简日常套', ids: ['ISPCLEAN', 'FLSHFST', 'SHUTTER', 'DUALFMT', 'M6EVF'] },
+};
+
+function getPreviewEnabledIds() {
+  if (state.previewCustomIds) {
+    return PLUGIN_CATALOG.map(p => p.id).filter(id => state.previewCustomIds.has(id));
+  }
+  const ids = new Set(state.device.installed.filter(x => x.enabled).map(x => x.id));
+  return PLUGIN_CATALOG.map(p => p.id).filter(id => ids.has(id));
+}
+
+function jumpToBatchPreview(idsIterable, presetTag = 'batch') {
+  const arr = Array.from(idsIterable);
+  if (!arr.length) {
+    showToast('请先勾选至少 1 枚插件再进行组合预览');
+    return;
+  }
+  state.previewCustomIds = new Set(arr);
+  state.activePresetTag = presetTag;
+  state.camDrawer = null;
+  state.camActiveSubKey = null;
+  state.camSurface = 'lumen';
+  const firstWithMenu = arr.find(id => PLUGIN_UI_MODELS[id]?.mounts?.length);
+  if (firstWithMenu) {
+    state.selectedPluginId = firstWithMenu;
+    state.camActiveCat = PLUGIN_UI_MODELS[firstWithMenu].primaryCat || 'shoot';
+  } else {
+    state.selectedPluginId = arr[0];
+    const m = PLUGIN_UI_MODELS[arr[0]];
+    if (m?.surface === 'stock_ps') state.camSurface = 'stock_ps';
+    else if (m?.surface === 'stock_rec') state.camSurface = 'stock_rec';
+  }
+  navigate('preview');
+}
+
+function jumpToPluginPreview(pluginId) {
+  state.selectedPluginId = pluginId;
+  const base = new Set(getPreviewEnabledIds());
+  base.add(pluginId);
+  state.previewCustomIds = base;
+  state.activePresetTag = 'custom';
+  state.camDrawer = null;
+  const model = PLUGIN_UI_MODELS[pluginId];
+  if (model) {
+    state.camActiveCat = model.primaryCat || 'shoot';
+    if (model.surface === 'stock_ps') {
+      state.camSurface = 'stock_ps';
+      state.camActiveSubKey = null;
+    } else if (model.surface === 'stock_rec') {
+      state.camSurface = 'stock_rec';
+      state.camActiveSubKey = null;
+    } else if (model.mounts?.length && model.mounts[0].kind === 'subpage') {
+      state.camSurface = 'lumen';
+      state.camActiveSubKey = `${pluginId}:0`;
+    } else {
+      state.camSurface = 'lumen';
+      state.camActiveSubKey = null;
+    }
+  }
+  navigate('preview');
+}
+
+async function installBatchPlugins(idsIterable) {
+  const rawIds = Array.from(idsIterable);
+  if (!rawIds.length) return;
+  const abi = state.device.core.present ? state.device.core.abiVer : 0;
+  const isRealSd = state.device.channel === 'real-sd' && state.realRootHandle;
+
+  // Auto-resolve dependencies
+  const fullSet = new Set(rawIds);
+  for (const id of rawIds) {
+    const p = pluginById.get(id);
+    for (const req of (p?.requires || [])) fullSet.add(req);
+  }
+  // Resolve REIDSTK <-> REIDPLUS mutual exclusion (keep REIDPLUS if both picked, comment REIDSTK)
+  const disableInList = new Set();
+  if (fullSet.has('REIDSTK') && fullSet.has('REIDPLUS')) {
+    disableInList.add('REIDSTK');
+  }
+
+  const orderedPlugins = PLUGIN_CATALOG.filter(p => fullSet.has(p.id));
+  const needsCoreUp = !state.device.core.present || orderedPlugins.some(p => {
+    const c = resolvePluginCompatibility(p, abi, state.device.fwCaps);
+    return !c.bestVersion;
+  });
+
+  const steps = [];
+  if (needsCoreUp) {
+    const latest = getLatestCore();
+    steps.push({
+      label: `同步 LumenCore 至 v${latest.version} (ABI v${latest.abiVer})`,
+      run: async (progress) => {
+        if (isRealSd) {
+          const coreBlob = synthesizeLmdBinary({
+            pluginId: 'LUMEN', role: 'core', version: latest.version,
+            coreAbiMin: 1, coreAbiProvided: latest.abiVer, category: 'service',
+            titleZh: `LumenCore v${latest.version}`, titleEn: 'LumenCore', summary: latest.highlights,
+          });
+          await writeRealSdFileWithVerify(state.realRootHandle, ['LUMIX', 'LUMEN.LMD'], coreBlob, progress);
+        } else { await sleep(180); }
+        state.device.core = {
+          present: true, filename: 'LUMEN.LMD', version: latest.version, abiVer: latest.abiVer,
+          targetFw: latest.targetFw, crc32: latest.crc32, size: latest.size, commit: latest.commit,
+          detectSource: `LMET v1 内嵌元数据 (ABI v${latest.abiVer})`, coreLog: state.device.core.coreLog,
+        };
+        if (!state.device.fwCaps.includes('EXT_TIER2')) state.device.fwCaps.push('EXT_TIER2');
+        return `LUMEN.LMD 已更新至 ABI v${latest.abiVer}`;
+      },
+    });
+  }
+
+  steps.push({
+    label: `批量写入 ${orderedPlugins.length} 枚兼容版 .LMD 并校验 CRC32`,
+    run: async (progress) => {
+      const curAbi = state.device.core.abiVer;
+      for (let i = 0; i < orderedPlugins.length; i++) {
+        const p = orderedPlugins[i];
+        const v = resolvePluginCompatibility(p, curAbi, state.device.fwCaps).bestVersion || p.versions[0];
+        const enabled = !disableInList.has(p.id);
+        if (isRealSd) {
+          const blob = synthesizeLmdBinary({
+            pluginId: p.id, role: p.role, version: v.ver, coreAbiMin: v.minAbi, category: p.category,
+            verifyTier: p.verifyTier, loadPriority: p.loadPriority, fwReqs: p.fwReqs,
+            requires: p.requires, conflicts: p.conflicts, auxFiles: p.auxFiles,
+            guardedSetting: p.guardedSetting, titleZh: p.nameZh, titleEn: p.nameEn,
+            summary: p.summary, menuPath: p.menuPath, gitCommit: v.commit, bssSize: v.bss,
+          });
+          const res = await writeRealSdFileWithVerify(state.realRootHandle, ['LUMIX', 'MODS', p.filename], blob);
+          upsertInstalled(p.id, v, enabled, res.crc32, res.size);
+        } else {
+          upsertInstalled(p.id, v, enabled);
+        }
+        progress(Math.round(((i + 1) / orderedPlugins.length) * 100), `写入 ${p.filename} v${v.ver} · CRC32=0x${v.crc32}`);
+        await sleep(55);
+      }
+      return `已批量写入 ${orderedPlugins.length} 枚插件并全部通过回读校验${disableInList.size ? '（自动注释互斥项 REIDSTK）' : ''}`;
+    },
+  });
+
+  steps.push({
+    label: '拓扑排序并回写 /LUMIX/MODS/LIST.TXT',
+    run: async (progress) => {
+      state.device.installed = topoSortPlugins(state.device.installed);
+      const txt = serializeListTxt(state.device.installed);
+      if (isRealSd) {
+        await writeRealSdFileWithVerify(state.realRootHandle, ['LUMIX', 'MODS', 'LIST.TXT'], new TextEncoder().encode(txt), progress);
+      } else { await sleep(140); }
+      return `LIST.TXT 已同步（${state.device.installed.filter(x => x.enabled).length} 启用 / ${state.device.installed.length} 已装）`;
+    },
+  });
+
+  await runVerifiedTransfer({
+    title: `批量写入 ${orderedPlugins.length} 枚插件`,
+    subtitle: '自动补齐前置依赖、处理互斥项并执行逐字节回读校验',
+    steps,
+    onComplete: async () => {
+      if (isRealSd) state.device = await scanRealSdDirectory(state.realRootHandle);
+      state.batchIds.clear();
+      showToast(`已成功批量写入 ${orderedPlugins.length} 枚插件并通过校验`);
+    },
+  });
+}
+
+// ---- Stage View 1.5: Full Interactive S5M2 3:2 Camera Emulator ----
+function renderPreviewStage(container, animCls) {
+  const enabledIds = getPreviewEnabledIds();
+  const installedEnabledIds = state.device.installed.filter(x => x.enabled).map(x => x.id);
+  const notYetOnCard = enabledIds.filter(id => !installedEnabledIds.includes(id));
+
+  container.innerHTML = `
+    <div class="${animCls}">
+      <!-- Mobile Camera Screen Switcher -->
+      <div class="mobile-cat-bar">
+        <div class="segmented" style="width:100%;justify-content:space-between;">
+          <button class="seg-btn ${state.camSurface === 'lumen' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="lumen" type="button">Lumen</button>
+          <button class="seg-btn ${state.camSurface === 'liveview' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="liveview" type="button">取景器</button>
+          <button class="seg-btn ${state.camSurface === 'stock_ps' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="stock_ps" type="button">格调</button>
+          <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="stock_rec" type="button">录制</button>
+        </div>
+      </div>
+
+      <div class="banner-strip" style="margin-bottom:16px;">
+        <div class="banner-left">
+          <svg class="ic tone-accent" aria-hidden="true"><use href="#ic-camera"/></svg>
+          <span>
+            正在交互预览 <strong>${enabledIds.length} 枚插件组合</strong> 的机内效果
+            ${notYetOnCard.length ? `<span class="tone-warn" style="margin-left:6px;">含 ${notYetOnCard.length} 枚试装新增项（屏幕中标「新」）</span>` : `<span class="tone-ok" style="margin-left:6px;">与当前 SD 卡启用集合一致</span>`}
+          </span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-secondary btn-sm insp-close-mobile" id="prev-open-drawer-mobile" type="button">勾选插件与主题</button>
+          ${notYetOnCard.length ? `<button class="btn-primary btn-sm" id="prev-install-batch" type="button">批量写入这 ${enabledIds.length} 枚插件</button>` : ''}
+        </div>
+      </div>
+
+      <div id="full-cam-mount">
+        ${renderFullCameraPreview({
+          enabledIds,
+          installedEnabledIds,
+          highlightPluginId: state.selectedPluginId,
+          themeId: state.camThemeId,
+          activeCat: state.camActiveCat,
+          activeSubKey: state.camActiveSubKey,
+          previewSurface: state.camSurface,
+          drawerState: state.camDrawer,
+          toggleOverrides: state.camOverrides,
+        })}
+      </div>
+
+      <p class="muted" style="text-align:center;font-size:var(--text-meta);margin:14px auto 0;max-width:70ch;">
+        可直接点击上方 3:2 相机屏幕内的左侧四分类、子页入口、拨动开关与右侧滑出抽屉；切换顶栏可同时查看「取景器叠加」「原厂照片格调」与「原厂录制质量」的联合注入效果。
+      </p>
+    </div>
+  `;
+
+  container.querySelectorAll('[data-mcam-surf]').forEach(b => b.addEventListener('click', () => {
+    state.camSurface = b.dataset.mcamSurf;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderApp();
+  }));
+
+  document.getElementById('prev-open-drawer-mobile')?.addEventListener('click', openMobileInspector);
+
+  document.getElementById('prev-install-batch')?.addEventListener('click', () => {
+    installBatchPlugins(enabledIds);
+  });
+
+  // Wire all interactive elements inside the 3:2 S5M2 LCD screen
+  const mount = document.getElementById('full-cam-mount');
+  const { byCat, subpages } = buildActiveLumenMenu(enabledIds, state.selectedPluginId);
+  const curRows = state.camActiveSubKey ? (subpages[state.camActiveSubKey]?.rows || []) : (byCat[state.camActiveCat] || []);
+
+  mount.querySelectorAll('[data-cam-cat]').forEach(btn => btn.addEventListener('click', () => {
+    state.camActiveCat = btn.dataset.camCat;
+    state.camActiveSubKey = null;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderStageContent();
+  }));
+
+  mount.querySelector('[data-cam-back]')?.addEventListener('click', () => {
+    state.camActiveSubKey = null;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderStageContent();
+  });
+
+  mount.querySelectorAll('[data-cam-open-sub]').forEach(el => el.addEventListener('click', () => {
+    state.camActiveSubKey = el.dataset.camOpenSub;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderStageContent();
+  }));
+
+  mount.querySelectorAll('[data-cam-toggle]').forEach(el => el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const idx = Number(el.dataset.camToggle);
+    const key = `${state.camActiveSubKey || state.camActiveCat}:${idx}`;
+    const orig = curRows[idx]?.on ?? false;
+    state.camOverrides[key] = !(key in state.camOverrides ? state.camOverrides[key] : orig);
+    state.shouldAnimateStage = false;
+    renderStageContent();
+  }));
+
+  mount.querySelectorAll('[data-cam-seg]').forEach(el => el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const [idxStr, optStr] = el.dataset.camSeg.split(':');
+    const key = `${state.camActiveSubKey || state.camActiveCat}:${idxStr}`;
+    state.camOverrides[key] = Number(optStr);
+    state.shouldAnimateStage = false;
+    renderStageContent();
+  }));
+
+  mount.querySelectorAll('[data-cam-open-drawer]').forEach(el => el.addEventListener('click', () => {
+    const idx = Number(el.dataset.camOpenDrawer);
+    const row = curRows[idx];
+    if (!row?.drawer) return;
+    const key = `${state.camActiveSubKey || state.camActiveCat}:${idx}`;
+    const current = (key in state.camOverrides) ? state.camOverrides[key] : row.value;
+    state.camDrawer = { title: row.label, options: row.drawer, current, rowIdx: idx };
+    state.shouldAnimateStage = false;
+    renderStageContent();
+  }));
+
+  mount.querySelectorAll('[data-cam-close-drawer]').forEach(el => el.addEventListener('click', () => {
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderStageContent();
+  }));
+
+  mount.querySelectorAll('[data-cam-pick-drawer]').forEach(el => el.addEventListener('click', () => {
+    const raw = el.dataset.camPickDrawer;
+    const sep = raw.indexOf(':');
+    const idx = raw.slice(0, sep);
+    const val = raw.slice(sep + 1);
+    const key = `${state.camActiveSubKey || state.camActiveCat}:${idx}`;
+    state.camOverrides[key] = val;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderStageContent();
+    showToast(`机内预览已应用：${val}`);
+  }));
 }
 
 // ---- Stage View 1: Market ----
@@ -885,17 +1231,17 @@ function renderMarketStage(container, animCls) {
 
       ${showSpotlight ? `
         <div class="spotlight-strip">
-          <button class="spot-card" style="--spot-color:#ff5e1a;" data-spot="shoot" type="button">
-            <span class="spot-title">电影视频创作套件</span>
-            <span class="spot-desc">REC_MGR 全画幅 MOV · 400M 码率 · Apple ProRes 与 MP4 Lite 4K60</span>
+          <button class="spot-card" style="--spot-color:#ff5e1a;" data-spot-bundle="cinema" type="button">
+            <span class="spot-title">电影视频创作套件 · 一键批选预览 ↗</span>
+            <span class="spot-desc">REC_MGR · ProRes · MP4 Lite 4K60 · CineLike A2 · ARRI LogC3</span>
           </button>
-          <button class="spot-card" style="--spot-color:#2dd4bf;" data-spot="af" type="button">
-            <span class="spot-title">对焦与人物重识别</span>
-            <span class="spot-desc">AF_PLUS 八槽监控 · 松下原厂六层 ReID · KF2 闭环追焦与相位优化</span>
+          <button class="spot-card" style="--spot-color:#2dd4bf;" data-spot-bundle="af" type="button">
+            <span class="spot-title">人像追焦重识别套件 · 一键批选预览 ↗</span>
+            <span class="spot-desc">AF_PLUS 八槽 · ReID+ 常驻人脸库 · KF2 追焦 · 闪光提速</span>
           </button>
-          <button class="spot-card" style="--spot-color:#fbbf24;" data-spot="quality" type="button">
-            <span class="spot-title">电影色彩与 LUT 管线</span>
-            <span class="spot-desc">ARRI LogC3 · CineLike A2 · 机内 17³ 调色台与 LIST1–8 虚拟 LUT</span>
+          <button class="spot-card" style="--spot-color:#fbbf24;" data-spot-bundle="color" type="button">
+            <span class="spot-title">电影色彩与旁轴套件 · 一键批选预览 ↗</span>
+            <span class="spot-desc">Color Lab 17³ 调色台 · LUT 扩展 · ISP 净化 · 旁轴取景框线</span>
           </button>
         </div>
       ` : ''}
@@ -903,6 +1249,7 @@ function renderMarketStage(container, animCls) {
       <div class="plugin-cards ${state.layoutMode === 'list' ? 'is-list' : ''}">
         ${items.map(({ p, compat, inst, hasUpdate }, idx) => {
           const isSel = p.id === state.selectedPluginId;
+          const isBatched = state.batchIds.has(p.id);
           const ver = compat.bestVersion || compat.latestVersion;
           const iconId = getPluginIcon(p);
           let pillCls = 'is-muted';
@@ -920,7 +1267,7 @@ function renderMarketStage(container, animCls) {
           }
 
           return `
-            <div class="p-card card-stagger ${isSel ? 'is-selected' : ''}"
+            <div class="p-card card-stagger ${isSel ? 'is-selected' : ''} ${isBatched ? 'is-batched' : ''}"
                  style="--i:${Math.min(idx, 10)}" data-pick-plugin="${p.id}" role="button" tabindex="0">
               <div class="p-card-top">
                 <div class="app-icon dom-${p.category}">
@@ -929,13 +1276,18 @@ function renderMarketStage(container, animCls) {
                 <div class="p-card-head">
                   <div class="p-card-title-row">
                     <h3 class="p-card-name">${esc(p.nameZh)}</h3>
-                    <span class="mono muted">${esc(p.filename)}</span>
+                    <button class="p-check ${isBatched ? 'is-checked' : ''}" data-batch-toggle="${p.id}"
+                            type="button" title="${isBatched ? '移出批量预览组合' : '勾选加入批量预览与写入'}"
+                            aria-label="勾选 ${esc(p.nameZh)}" aria-pressed="${isBatched}">
+                      <svg class="ic" aria-hidden="true"><use href="#ic-check"/></svg>
+                    </button>
                   </div>
                   <div class="p-card-meta">
+                    <span class="mono">${esc(p.filename)}</span>
+                    <span>·</span>
                     <span>${formatBytes(ver.size)}</span>
                     <span>·</span>
                     <span class="tone-${VERIFY_TIERS[p.verifyTier].tone}">${VERIFY_TIERS[p.verifyTier].label}</span>
-                    ${p.guardedSetting ? '<span>·</span><span>受保护设置</span>' : ''}
                   </div>
                 </div>
               </div>
@@ -948,6 +1300,28 @@ function renderMarketStage(container, animCls) {
           `;
         }).join('')}
       </div>
+
+      ${state.batchIds.size > 0 ? (() => {
+        const pickedList = PLUGIN_CATALOG.filter(p => state.batchIds.has(p.id));
+        const totalSz = pickedList.reduce((s, p) => s + p.versions[0].size, 0);
+        const namesPreview = pickedList.slice(0, 4).map(p => p.id).join(' · ') + (pickedList.length > 4 ? ` 等 ${pickedList.length} 项` : '');
+        return `
+          <div class="batch-dock" role="region" aria-label="批量选装与组合预览栏">
+            <div class="batch-dock-info">
+              <strong style="font-size:var(--text-body);">已勾选 ${pickedList.length} 枚插件 · ${formatBytes(totalSz)}</strong>
+              <span class="mono muted">${esc(namesPreview)}</span>
+            </div>
+            <div class="batch-dock-actions">
+              <button class="btn-ghost" id="batch-clear-btn" type="button">清空</button>
+              <button class="btn-secondary btn-sm" id="batch-write-btn" type="button">批量写入 SD 卡</button>
+              <button class="btn-primary btn-sm" id="batch-preview-btn" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#ic-camera"/></svg>
+                <span>交互式预览组合 (${pickedList.length})</span>
+              </button>
+            </div>
+          </div>
+        `;
+      })() : ''}
     </div>
   `;
 
@@ -968,11 +1342,34 @@ function renderMarketStage(container, animCls) {
     renderApp();
   }));
 
-  container.querySelectorAll('[data-spot]').forEach(b => b.addEventListener('click', () => {
-    state.category = b.dataset.spot;
-    state.shouldAnimateStage = true;
+  container.querySelectorAll('[data-spot-bundle]').forEach(b => b.addEventListener('click', () => {
+    const bundle = PREVIEW_BUNDLES[b.dataset.spotBundle];
+    if (!bundle) return;
+    state.batchIds = new Set(bundle.ids);
+    showToast(`已批选「${bundle.label}」(${bundle.ids.length} 枚)，进入交互式机内预览`);
+    jumpToBatchPreview(bundle.ids, b.dataset.spotBundle);
+  }));
+
+  container.querySelectorAll('[data-batch-toggle]').forEach(btn => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const id = btn.dataset.batchToggle;
+    if (state.batchIds.has(id)) state.batchIds.delete(id);
+    else state.batchIds.add(id);
+    state.shouldAnimateStage = false;
     renderApp();
   }));
+
+  document.getElementById('batch-clear-btn')?.addEventListener('click', () => {
+    state.batchIds.clear();
+    state.shouldAnimateStage = false;
+    renderApp();
+  });
+  document.getElementById('batch-preview-btn')?.addEventListener('click', () => {
+    jumpToBatchPreview(state.batchIds, 'batch');
+  });
+  document.getElementById('batch-write-btn')?.addEventListener('click', () => {
+    installBatchPlugins(state.batchIds);
+  });
 
   container.querySelectorAll('[data-pick-plugin]').forEach(card => {
     const select = () => {
@@ -1434,9 +1831,158 @@ function renderInspectorStage(container, animCls) {
 function renderInspector() {
   const pane = document.getElementById('inspector-pane');
   if (state.view === 'market') renderMarketInspector(pane);
+  else if (state.view === 'preview') renderPreviewInspector(pane);
   else if (state.view === 'sd') renderSdInspector(pane);
   else if (state.view === 'firmware') renderFirmwareInspector(pane);
   else renderBinaryInspectorPane(pane);
+}
+
+function renderPreviewInspector(pane) {
+  const enabledList = getPreviewEnabledIds();
+  const enabledIds = new Set(enabledList);
+
+  pane.innerHTML = `
+    <div class="insp-head">
+      <h2>批量组合与实机主题</h2>
+      <button class="icon-btn insp-close-mobile" id="insp-close-btn" type="button" aria-label="关闭"><svg class="ic"><use href="#ic-close"/></svg></button>
+    </div>
+
+    <div class="insp-scroll insp-enter">
+      <div>
+        <h4 class="insp-block-title" style="margin:0 0 8px;">快捷批量套装（一键切换 3:2 机内画面）</h4>
+        <div class="preset-pill-grid">
+          ${state.batchIds.size ? `
+            <button class="preset-pill-btn ${state.activePresetTag === 'batch' ? 'is-active' : ''}" data-prev-bundle="batch" type="button">
+              市场批选 (${state.batchIds.size})
+            </button>
+          ` : ''}
+          <button class="preset-pill-btn ${!state.previewCustomIds ? 'is-active' : ''}" data-prev-bundle="card" type="button">
+            当前卡上 (${state.device.installed.filter(x => x.enabled).length})
+          </button>
+          ${Object.entries(PREVIEW_BUNDLES).map(([k, b]) => `
+            <button class="preset-pill-btn ${state.activePresetTag === k ? 'is-active' : ''}" data-prev-bundle="${k}" type="button">
+              ${esc(b.label)} (${b.ids.length})
+            </button>
+          `).join('')}
+          <button class="preset-pill-btn" data-prev-bundle="none" type="button">清空全部 (0)</button>
+        </div>
+      </div>
+
+      <div class="insp-block">
+        <h4 class="insp-block-title">Lumen 六套实机主题（THM1 同步）</h4>
+        <div class="theme-swatch-grid">
+          ${LUMEN_CAMERA_THEMES.map(t => `
+            <button class="theme-swatch-btn ${t.id === state.camThemeId ? 'is-on' : ''}" data-cam-theme="${t.id}" type="button">
+              <span class="swatch-dot" style="background:${t.panel};box-shadow:inset 0 0 0 3px ${t.active};"></span>
+              <span>${esc(t.nameZh)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="insp-block">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <h4 class="insp-block-title">自由批量勾选（已启用 ${enabledList.length} / ${PLUGIN_CATALOG.length}）</h4>
+          <button class="btn-ghost" id="prev-select-all" type="button" style="height:24px;padding:0 6px;">全选</button>
+        </div>
+        <div class="preview-check-list">
+          ${PLUGIN_CATALOG.map(p => {
+            const on = enabledIds.has(p.id);
+            const isHl = p.id === state.selectedPluginId;
+            return `
+              <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${p.id}">
+                <div style="min-width:0;">
+                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.nameZh)}</div>
+                  <div class="mono muted" style="font-size:11.5px;">${esc(p.filename)}</div>
+                </div>
+                <label class="switch" aria-label="预览启用 ${esc(p.id)}" onclick="event.stopPropagation()">
+                  <input type="checkbox" data-prev-check="${p.id}" ${on ? 'checked' : ''}>
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="insp-footer">
+      <button class="btn-primary btn-full" id="prev-commit-sd" type="button" ${enabledList.length ? '' : 'disabled'}>
+        将当前勾选的 ${enabledList.length} 枚插件批量写入 SD 卡
+      </button>
+    </div>
+  `;
+
+  pane.querySelector('#insp-close-btn')?.addEventListener('click', closeMobileInspector);
+  pane.querySelectorAll('[data-cam-theme]').forEach(btn => btn.addEventListener('click', () => {
+    state.camThemeId = Number(btn.dataset.camTheme);
+    state.shouldAnimateStage = false;
+    renderApp();
+  }));
+
+  pane.querySelectorAll('[data-prev-bundle]').forEach(btn => btn.addEventListener('click', () => {
+    const key = btn.dataset.prevBundle;
+    state.camActiveSubKey = null;
+    state.camDrawer = null;
+    state.camSurface = 'lumen';
+    if (key === 'card') {
+      state.previewCustomIds = null;
+      state.activePresetTag = '';
+    } else if (key === 'batch') {
+      state.previewCustomIds = new Set(state.batchIds);
+      state.activePresetTag = 'batch';
+    } else if (key === 'none') {
+      state.previewCustomIds = new Set();
+      state.activePresetTag = 'none';
+    } else if (PREVIEW_BUNDLES[key]) {
+      state.previewCustomIds = new Set(PREVIEW_BUNDLES[key].ids);
+      state.activePresetTag = key;
+    }
+    state.shouldAnimateStage = false;
+    renderApp();
+  }));
+
+  pane.querySelector('#prev-select-all')?.addEventListener('click', () => {
+    state.previewCustomIds = new Set(PLUGIN_CATALOG.filter(p => p.id !== 'REIDPLUS').map(p => p.id));
+    state.activePresetTag = 'all';
+    state.camActiveSubKey = null;
+    state.shouldAnimateStage = false;
+    renderApp();
+  });
+
+  pane.querySelectorAll('[data-prev-jump]').forEach(row => row.addEventListener('click', (e) => {
+    if (e.target.closest('label, input')) return;
+    jumpToPluginPreview(row.dataset.prevJump);
+  }));
+
+  pane.querySelectorAll('[data-prev-check]').forEach(cb => cb.addEventListener('change', () => {
+    const id = cb.dataset.prevCheck;
+    const next = new Set(getPreviewEnabledIds());
+    if (cb.checked) {
+      next.add(id);
+      // Mirror real Lumen mutual exclusion in live preview
+      const p = pluginById.get(id);
+      for (const cid of (p?.conflicts || [])) {
+        if (next.has(cid)) {
+          next.delete(cid);
+          showToast(`预览自动互斥：已关闭 ${cid}.LMD`);
+        }
+      }
+      state.selectedPluginId = id;
+    } else {
+      next.delete(id);
+    }
+    state.previewCustomIds = next;
+    state.activePresetTag = 'custom';
+    state.camActiveSubKey = null;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderApp();
+  }));
+
+  pane.querySelector('#prev-commit-sd')?.addEventListener('click', () => {
+    installBatchPlugins(enabledList);
+  });
 }
 
 function renderMarketInspector(pane) {
@@ -1467,6 +2013,12 @@ function renderMarketInspector(pane) {
       </div>
 
       <p style="margin:0;font-size:var(--text-body);color:var(--muted);line-height:1.58;">${esc(p.summary)}</p>
+
+      <!-- Live 3:2 S5M2 Camera Screen Preview for the Selected Plugin -->
+      <div class="insp-block" style="padding-top:12px;">
+        <h4 class="insp-block-title">启用后机内 Lumen 画面预览</h4>
+        ${renderMiniCameraPreview(p.id, state.camThemeId)}
+      </div>
 
       <div class="insp-block">
         <h4 class="insp-block-title">版本选择（当前 Core：${abi ? `ABI v${abi}` : '未安装'}）</h4>
@@ -1517,6 +2069,10 @@ function renderMarketInspector(pane) {
   `;
 
   pane.querySelector('#insp-close-btn')?.addEventListener('click', closeMobileInspector);
+  pane.querySelector('#btn-expand-preview')?.addEventListener('click', () => {
+    closeMobileInspector();
+    jumpToPluginPreview(p.id);
+  });
   pane.querySelectorAll('[data-pick-ver]').forEach(b => b.addEventListener('click', () => {
     state.pickedVersionIdx = Number(b.dataset.pickVer);
     renderMarketInspector(pane);
@@ -1558,7 +2114,13 @@ function renderSdInspector(pane) {
     </div>
 
     <div class="insp-scroll insp-enter">
-      <div>
+      ${state.sdSelectedId && PLUGIN_UI_MODELS[state.sdSelectedId] ? `
+        <div>
+          <div class="insp-block-title" style="margin-bottom:8px;">已选中插件机内画面（${esc(state.sdSelectedId)}.LMD）</div>
+          ${renderMiniCameraPreview(state.sdSelectedId, state.camThemeId)}
+        </div>
+      ` : ''}
+      <div class="${state.sdSelectedId && PLUGIN_UI_MODELS[state.sdSelectedId] ? 'insp-block' : ''}">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
           <span class="insp-block-title">/LUMIX/MODS/LIST.TXT 实时输出</span>
           <button class="btn-ghost" id="insp-dl-list" type="button">下载</button>
@@ -1596,6 +2158,10 @@ function renderSdInspector(pane) {
   `;
 
   pane.querySelector('#insp-close-btn')?.addEventListener('click', closeMobileInspector);
+  pane.querySelector('#btn-expand-preview')?.addEventListener('click', () => {
+    closeMobileInspector();
+    jumpToPluginPreview(state.sdSelectedId);
+  });
   const dl = () => { downloadBytes(new TextEncoder().encode(listTxt), 'LIST.TXT'); showToast('已导出 LIST.TXT'); };
   pane.querySelector('#insp-dl-list')?.addEventListener('click', dl);
   pane.querySelector('#insp-dl-list-foot')?.addEventListener('click', dl);
@@ -1727,6 +2293,7 @@ function renderCmdResults(q) {
   const term = q.trim().toLowerCase();
 
   const actions = [
+    { kind: 'cmd', title: '打开 3:2 机内 Lumen 实时交互预览', sub: '预览启用所选插件后的相机画面与 6 套主题', run: () => navigate('preview') },
     { kind: 'cmd', title: '连接真实 SD 卡 / USB / 切换演示场景', sub: '设备与通道中心', run: () => openConnModal() },
     { kind: 'cmd', title: '切换亮色 / 深色工作室主题', sub: '外观设置', run: () => applyTheme(state.theme === 'dark' ? 'light' : 'dark') },
     { kind: 'cmd', title: '前往 SD 卡与启动队列', sub: '管理 LIST.TXT 与 LumenCore', run: () => navigate('sd') },
