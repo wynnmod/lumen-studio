@@ -832,7 +832,7 @@ function renderStageBar() {
         <button class="seg-btn ${state.camSurface === 'lumen' ? 'is-active' : ''}" data-cam-surf="lumen" type="button">Lumen</button>
         <button class="seg-btn ${state.camSurface === 'liveview' ? 'is-active' : ''}" data-cam-surf="liveview" type="button">取景器</button>
         <button class="seg-btn ${state.camSurface === 'stock_ps' ? 'is-active' : ''}" data-cam-surf="stock_ps" type="button">照片格调</button>
-        <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" data-cam-surf="stock_rec" type="button">钩子表</button>
+        <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" data-cam-surf="stock_rec" type="button">注册项</button>
       </div>
     `;
   } else if (state.view === 'sd') {
@@ -1198,15 +1198,17 @@ function renderPreviewStage(container, animCls) {
           <button class="seg-btn ${state.camSurface === 'lumen' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="lumen" type="button">Lumen</button>
           <button class="seg-btn ${state.camSurface === 'liveview' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="liveview" type="button">取景器</button>
           <button class="seg-btn ${state.camSurface === 'stock_ps' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="stock_ps" type="button">格调</button>
-          <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="stock_rec" type="button">钩子</button>
+          <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="stock_rec" type="button">注册项</button>
         </div>
       </div>
 
-      <div class="banner-strip is-ok" style="margin-bottom:16px;">
+      <div class="banner-strip" style="margin-bottom:14px;">
         <div class="banner-left">
-          <svg class="ic tone-ok" aria-hidden="true"><use href="#ic-chip"/></svg>
+          <svg class="ic muted" aria-hidden="true"><use href="#ic-camera"/></svg>
           <span>
-            <strong>零硬编码钩子解析</strong>：由 <span class="mono">LumenCoreVM</span> 解析各插件 <span class="mono">osd_register_page</span> / <span class="mono">osd_mount</span> / <span class="mono">ps_mgr</span> 注册勾子自动生成（<strong>${enabledIds.length}</strong> 模块${liveCount ? ` · 含 ${liveCount} 实时 VM` : ''}）
+            当前预览 <strong>${enabledIds.length} 枚插件</strong>
+            ${liveCount ? `<span class="muted" style="margin-left:6px;">· 含 ${liveCount} 枚本地 .LMD</span>` : ''}
+            ${notYetOnCard.length ? `<span class="tone-warn" style="margin-left:6px;">· ${notYetOnCard.length} 项待写入</span>` : ''}
           </span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -1214,12 +1216,12 @@ function renderPreviewStage(container, animCls) {
             <button class="seg-btn ${state.camLang === 'zh' ? 'is-active' : ''}" data-cam-lang="zh" type="button">中</button>
             <button class="seg-btn ${state.camLang === 'en' ? 'is-active' : ''}" data-cam-lang="en" type="button">EN</button>
           </div>
-          <label class="btn-secondary btn-sm" style="cursor:pointer;" title="拖入或选择任意编译后的 .LMD 插件，直接在浏览器 AArch64 VM 运行其菜单钩子">
+          <label class="btn-secondary btn-sm" style="cursor:pointer;" title="载入任意本地 .LMD 文件并实时预览其机内菜单">
             <svg class="ic" aria-hidden="true"><use href="#ic-upload"/></svg>
-            <span>载入任意 .LMD 实时解析</span>
+            <span>载入本地 .LMD</span>
             <input type="file" id="prev-lmd-input" accept=".lmd,.LMD" hidden>
           </label>
-          <button class="btn-secondary btn-sm insp-close-mobile" id="prev-open-drawer-mobile" type="button">勾选与主题</button>
+          <button class="btn-secondary btn-sm insp-close-mobile" id="prev-open-drawer-mobile" type="button">插件与主题</button>
           ${notYetOnCard.length ? `<button class="btn-primary btn-sm" id="prev-install-batch" type="button">批量写入 ${enabledIds.filter(id => pluginById.has(id)).length} 枚插件</button>` : ''}
         </div>
       </div>
@@ -1240,8 +1242,8 @@ function renderPreviewStage(container, animCls) {
         })}
       </div>
 
-      <p class="muted" style="text-align:center;font-size:var(--text-meta);margin:14px auto 0;max-width:74ch;">
-        可直接点击 3:2 相机屏幕内的四分类、子页、拨动开关、多行选项抽屉与「DISP 重置」，也可直接将电脑上的任意 <span class="mono">.LMD</span> 插件拖入此处——浏览器内建 AArch64 VM 将实时执行其 <span class="mono">mod_main</span> / <span class="mono">get_item</span> / <span class="mono">on_action</span> 钩子，天然适配任意新插件。
+      <p class="muted" style="text-align:center;font-size:var(--text-meta);margin:12px auto 0;max-width:68ch;">
+        可直接点击屏幕内的分类、开关与选项抽屉，或将任意本地 <span class="mono">.LMD</span> 文件拖入屏幕即时预览。
       </p>
     </div>
   `;
@@ -2363,7 +2365,7 @@ function renderMarketInspector(pane) {
 
       <!-- Live 3:2 S5M2 Camera Screen Preview for the Selected Plugin -->
       <div class="insp-block" style="padding-top:12px;">
-        <h4 class="insp-block-title">由插件 Core 钩子生成的机内画面预览</h4>
+        <h4 class="insp-block-title">机内画面预览</h4>
         ${renderMiniCameraPreview(p.id, state.camThemeId, state.camLang)}
       </div>
 
@@ -2465,7 +2467,7 @@ function renderSdInspector(pane) {
     <div class="insp-scroll insp-enter">
       ${state.sdSelectedId && getPluginHookDescriptor(state.sdSelectedId) ? `
         <div>
-          <div class="insp-block-title" style="margin-bottom:8px;">已选中插件钩子画面（${esc(state.sdSelectedId)}.LMD）</div>
+          <div class="insp-block-title" style="margin-bottom:8px;">机内画面预览（${esc(state.sdSelectedId)}.LMD）</div>
           ${renderMiniCameraPreview(state.sdSelectedId, state.camThemeId, state.camLang)}
         </div>
       ` : ''}
@@ -2631,7 +2633,7 @@ function renderBinaryInspectorPane(pane) {
       ${res?.kind === 'lmod' && state.inspectedBytes && res.header?.modName !== 'LUMEN' ? `
         <button class="btn-secondary btn-sm btn-full" id="insp-run-vm-preview" type="button">
           <svg class="ic" aria-hidden="true"><use href="#ic-camera"/></svg>
-          <span>在 3:2 机内预览中用 AArch64 VM 实时运行</span>
+          <span>在机内预览中打开</span>
         </button>
       ` : ''}
       <button class="btn-primary btn-full" id="insp-dl-sample" type="button" ${state.inspectedBytes ? '' : 'disabled'}>

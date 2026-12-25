@@ -621,7 +621,7 @@ export function renderMiniCameraPreview(pluginId, themeId = 1, lang = 'zh') {
         </div>
       </div></div>
     `;
-    caption = `ps_mgr->register_style(id=${ps.styleId}, "${ps.title}")`;
+    caption = isZh ? `原厂照片格调 · ${ps.title}` : `Photo Style · ${ps.title}`;
   } else {
     let heading = pluginId;
     let rows = [];
@@ -640,7 +640,7 @@ export function renderMiniCameraPreview(pluginId, themeId = 1, lang = 'zh') {
       isWideTop = rows[0]?.type === 'segments' && rows[0]?.layout === 'wide';
       heading = (m.title?.[lang] || m.title?.zh || desc.tabTitle || pluginId);
       const catMeta = CAMERA_CATEGORIES.find(c => c.id === primaryCat) || CAMERA_CATEGORIES[1];
-      caption = `osd_mount(${isZh ? catMeta.labelZh : catMeta.labelEn}, ${m.kind}, order=${m.order}, ${m.count}行)`;
+      caption = `${isZh ? catMeta.labelZh : catMeta.labelEn} → ${heading}`;
     } else {
       railCat = 'extensions';
       const svcs = desc.hooks?.servicesRegistered || [];
@@ -825,8 +825,8 @@ export function renderFullCameraPreview({
     return `
       <div class="lcd-bezel is-full">
         <div class="lcd-brand-strip">
-          <span>LUMIX S5M2 · 已解析插件 Core ABI 钩子总览 (${hookRows.length} 模块)</span>
-          <span class="mono">${liveCount > 0 ? `${liveCount} 个实时 VM 运行中` : 'LumenCoreVM 零硬编码解析'}</span>
+          <span>LUMIX S5M2 · 已注册菜单与服务 (${hookRows.length})</span>
+          <span class="mono">${liveCount > 0 ? `${liveCount} 个本地 .LMD` : 'Core ABI v15'}</span>
         </div>
         <div class="lcd-screen">
           <div class="cam-stock-screen">
