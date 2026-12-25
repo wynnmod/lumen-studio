@@ -1,0 +1,20 @@
+{
+  "plugin_id": "PS_MGR",
+  "version": "2.2.0",
+  "core_abi_min": 7,
+  "verify_tier": "hw_verified",
+  "category": "service",
+  "asset_tier": "system_service",
+  "load_priority": 10,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "照片格调单写者服务",
+  "title_en": "Photo Style Manager Service",
+  "summary": "统一管理照片格调自定义槽位、Path B 3D LUT 独立缓存键与子插件热重载绑定；CineLike A2 与 ARRI LogC3 须在其后加载。",
+  "menu_path": "无独立菜单（底层共享服务）",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/photo_style_mgr"
+}

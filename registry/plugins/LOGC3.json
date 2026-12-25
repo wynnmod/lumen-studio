@@ -1,0 +1,22 @@
+{
+  "plugin_id": "LOGC3",
+  "version": "2.1.0",
+  "core_abi_min": 7,
+  "verify_tier": "hw_verified",
+  "category": "quality",
+  "asset_tier": "stock_asset",
+  "load_priority": 32,
+  "default_off": false,
+  "requires": [
+    "PS_MGR"
+  ],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "ARRI LogC3 色彩管线",
+  "title_en": "ARRI LogC3 Pipeline",
+  "summary": "移植 S1M2E ARRI LogC3 色彩科学、3DNR/CNR/B2B 完整标定与独立 Path B LUT 缓存键，适合与专业调色工作流无缝衔接。",
+  "menu_path": "原厂菜单 → 照片格调 → ARRI LogC3",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/arri_logc3"
+}

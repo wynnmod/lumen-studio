@@ -1,0 +1,23 @@
+{
+  "plugin_id": "REC_MGR",
+  "version": "2.4.0",
+  "core_abi_min": 11,
+  "verify_tier": "hw_verified",
+  "category": "shoot",
+  "asset_tier": "stock_asset",
+  "load_priority": 50,
+  "default_off": false,
+  "requires": [
+    "LITE60",
+    "PRORES"
+  ],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "统一视频规格与码率管理",
+  "title_en": "Unified Recording & Bitrate Manager",
+  "summary": "21 组全画幅 MOV 几何（XPan、CS6K 15ms、3K/2K OG、96–120p）与 8 项 300M/400M 码率及高帧抗拖影调优，支持「常用配置」一键预设。",
+  "menu_path": "Lumen → 拍摄 → 视频规格与码率",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/rec_mgr"
+}

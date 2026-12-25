@@ -1,0 +1,22 @@
+{
+  "plugin_id": "CINEA2",
+  "version": "2.3.0",
+  "core_abi_min": 7,
+  "verify_tier": "hw_verified",
+  "category": "quality",
+  "asset_tier": "stock_asset",
+  "load_priority": 30,
+  "default_off": false,
+  "requires": [
+    "PS_MGR"
+  ],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "CineLike A2 色彩管线",
+  "title_en": "CineLike A2 Color Science",
+  "summary": "移植 S1M2E CineLike A2 完整 3D LUT、色调曲线、Full-Range 黑电平与 Q 菜单矢量图标，带卡自动恢复、拔卡回退原厂。",
+  "menu_path": "原厂菜单 → 照片格调 → CineLike A2",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/cinelike_a2"
+}

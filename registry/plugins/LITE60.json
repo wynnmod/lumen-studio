@@ -1,0 +1,20 @@
+{
+  "plugin_id": "LITE60",
+  "version": "1.4.0",
+  "core_abi_min": 11,
+  "verify_tier": "hw_verified",
+  "category": "shoot",
+  "asset_tier": "pure_source",
+  "load_priority": 20,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "MP4 Lite 4K60 六档扩展",
+  "title_en": "MP4 Lite 4K 59.94/50p",
+  "summary": "解锁 59.94 Hz 与 50 Hz 各三档高帧率 MP4 (Lite) 录制规格，同时持有录制插件共享读表，须先于 PRORES 与 REC_MGR 加载。",
+  "menu_path": "原厂菜单 → 录制质量 → MP4 (Lite)",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/mp4lite_4k60"
+}

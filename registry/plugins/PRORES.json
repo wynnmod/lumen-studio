@@ -1,0 +1,24 @@
+{
+  "plugin_id": "PRORES",
+  "version": "0.9.4",
+  "core_abi_min": 6,
+  "verify_tier": "experimental",
+  "category": "shoot",
+  "asset_tier": "pure_source",
+  "load_priority": 35,
+  "default_off": false,
+  "requires": [
+    "LITE60"
+  ],
+  "conflicts": [],
+  "fw_reqs": [
+    "USBSSD_NATIVE"
+  ],
+  "aux_files": [],
+  "title_zh": "Apple ProRes 422 / HQ",
+  "title_en": "Apple ProRes 422 & HQ",
+  "summary": "开放 422 与 422 HQ 共 42 档编码选项；FHD 可直录 SD 卡，更高分辨率自动检查并要求开启原生 USB-SSD 外录。",
+  "menu_path": "原厂菜单 → 录制文件格式 → Apple ProRes",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/prores"
+}

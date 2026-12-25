@@ -1,0 +1,20 @@
+{
+  "plugin_id": "DUALFMT",
+  "version": "1.2.1",
+  "core_abi_min": 11,
+  "verify_tier": "hw_verified",
+  "category": "extensions",
+  "asset_tier": "system_service",
+  "load_priority": 40,
+  "default_off": false,
+  "requires": [],
+  "conflicts": [],
+  "fw_reqs": [],
+  "aux_files": [],
+  "title_zh": "双卡安全格式化（保留 LUMIX）",
+  "title_en": "Dual-Card Safe Format",
+  "summary": "通过 sd.session.v1 独占会话清空双槽素材，同时动态识别 active_drive 自动备份并原样还原当前启动卡的 /LUMIX 目录。",
+  "menu_path": "Lumen → 扩展 → 双卡安全格式化",
+  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "path": "plugins/dual_format"
+}
