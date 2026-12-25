@@ -17,6 +17,6 @@
   "title_en": "ARRI LogC3 Pipeline",
   "summary": "移植 S1M2E ARRI LogC3 色彩科学、3DNR/CNR/B2B 完整标定与独立 Path B LUT 缓存键，适合与专业调色工作流无缝衔接。",
   "menu_path": "原厂菜单 → 照片格调 → ARRI LogC3",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/arri_logc3"
 }

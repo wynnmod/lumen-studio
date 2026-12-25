@@ -17,6 +17,6 @@
   "title_en": "CineLike A2 Color Science",
   "summary": "移植 S1M2E CineLike A2 完整 3D LUT、色调曲线、Full-Range 黑电平与 Q 菜单矢量图标，带卡自动恢复、拔卡回退原厂。",
   "menu_path": "原厂菜单 → 照片格调 → CineLike A2",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/cinelike_a2"
 }

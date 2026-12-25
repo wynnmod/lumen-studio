@@ -17,6 +17,6 @@
   "title_en": "FOCUSPLUS 8-Slot AF Monitor",
   "summary": "配套八槽 FOCUSPLUS 底包，实时显示双人物网络与动物眼部 VIP NPU 状态，支持调节 ID 18 候选和分组阈值。",
   "menu_path": "Lumen → 拍摄 → AF_PLUS",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/af_plus"
 }

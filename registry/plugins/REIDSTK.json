@@ -21,6 +21,6 @@
   "title_en": "Stock ReID 6-Layer Port",
   "summary": "纯 L3 移植 S1M2E 松下原厂六层 ReID 管线，30 Hz 复用 VIP NPU 与 8-Hook AF 双通道；默认推荐与 AF_PLUS 搭配，与 REIDPLUS 自动互斥。",
   "menu_path": "Lumen → 拍摄 → 原厂重识别",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/reid_stock"
 }

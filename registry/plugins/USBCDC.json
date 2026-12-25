@@ -17,7 +17,7 @@
   "title_en": "Zero-EEPROM USB CDC-ACM & Hot-Push",
   "summary": "零 EEPROM 写入的三态 USB 调试切换（原厂 / 串口只读 / 串口+RAM 热推），启用后可通过 WebSerial 直连 04DA:FFFE 进行版本探测与内存热推。",
   "menu_path": "Lumen → 扩展 → USB 调试与热推",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/usb_cdc",
   "bundle": "optional"
 }

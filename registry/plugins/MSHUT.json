@@ -15,6 +15,6 @@
   "title_en": "Power-Off Sensor Dust Shield",
   "summary": "零常驻钩子设计，仅在关机 PRE_FLUSH 阶段调用原厂 shutter_manager_close 闭合快门帘以在换镜头时防尘（首次安装默认关闭）。",
   "menu_path": "Lumen → 拍摄 → 关机合幕防尘",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/shutter_close"
 }

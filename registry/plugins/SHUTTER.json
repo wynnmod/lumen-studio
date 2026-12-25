@@ -17,6 +17,6 @@
   "title_en": "Custom Electronic Shutter Sound",
   "summary": "从 /LUMIX/SHUTTER/ 加载 48 kHz 16-bit 无头 PCM (.RAW) 替换电子快门音，支持机内即时试听，关机自动还原。",
   "menu_path": "Lumen → 拍摄 → 自定义快门声",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/shutter_sound"
 }

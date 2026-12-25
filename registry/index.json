@@ -19,7 +19,7 @@
       "title_en": "Photo Style Manager Service",
       "summary": "统一管理照片格调自定义槽位、Path B 3D LUT 独立缓存键与子插件热重载绑定；CineLike A2 与 ARRI LogC3 须在其后加载。",
       "menu_path": "无独立菜单（底层共享服务）",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/photo_style_mgr"
     },
     {
@@ -39,7 +39,7 @@
       "title_en": "MP4 Lite 4K 59.94/50p",
       "summary": "解锁 59.94 Hz 与 50 Hz 各三档高帧率 MP4 (Lite) 录制规格，同时持有录制插件共享读表，须先于 PRORES 与 REC_MGR 加载。",
       "menu_path": "原厂菜单 → 录制质量 → MP4 (Lite)",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/mp4lite_4k60"
     },
     {
@@ -61,7 +61,7 @@
       "title_en": "CineLike A2 Color Science",
       "summary": "移植 S1M2E CineLike A2 完整 3D LUT、色调曲线、Full-Range 黑电平与 Q 菜单矢量图标，带卡自动恢复、拔卡回退原厂。",
       "menu_path": "原厂菜单 → 照片格调 → CineLike A2",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/cinelike_a2"
     },
     {
@@ -83,7 +83,7 @@
       "title_en": "ARRI LogC3 Pipeline",
       "summary": "移植 S1M2E ARRI LogC3 色彩科学、3DNR/CNR/B2B 完整标定与独立 Path B LUT 缓存键，适合与专业调色工作流无缝衔接。",
       "menu_path": "原厂菜单 → 照片格调 → ARRI LogC3",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/arri_logc3"
     },
     {
@@ -107,7 +107,7 @@
       "title_en": "Apple ProRes 422 & HQ",
       "summary": "开放 422 与 422 HQ 共 42 档编码选项；FHD 可直录 SD 卡，更高分辨率自动检查并要求开启原生 USB-SSD 外录。",
       "menu_path": "原厂菜单 → 录制文件格式 → Apple ProRes",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/prores"
     },
     {
@@ -129,7 +129,7 @@
       "title_en": "FOCUSPLUS 8-Slot AF Monitor",
       "summary": "配套八槽 FOCUSPLUS 底包，实时显示双人物网络与动物眼部 VIP NPU 状态，支持调节 ID 18 候选和分组阈值。",
       "menu_path": "Lumen → 拍摄 → AF_PLUS",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/af_plus"
     },
     {
@@ -149,7 +149,7 @@
       "title_en": "Dual-Card Safe Format",
       "summary": "通过 sd.session.v1 独占会话清空双槽素材，同时动态识别 active_drive 自动备份并原样还原当前启动卡的 /LUMIX 目录。",
       "menu_path": "Lumen → 扩展 → 双卡安全格式化",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/dual_format"
     },
     {
@@ -169,7 +169,7 @@
       "title_en": "Flash Fast & 120Hz Refresh Boost",
       "summary": "手动闪光灯机械快门连拍提速至实测 7.30 fps（14 ms 帘幕下限、快通道、同步复用），提供取景 120Hz 升频与连拍帧率 HUD。",
       "menu_path": "Lumen → 拍摄 → 闪光提速；显示 → 连拍帧率",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/flash_fast"
     },
     {
@@ -189,7 +189,7 @@
       "title_en": "ISP Clean & Recording Limit",
       "summary": "30 处 ISP 降噪/锐化站点可视化调节（Safe B1 等预设），并独立控制 5.9K/6K 30 分钟录制时限解除。",
       "menu_path": "Lumen → 画质；拍摄 → 解除 6K 时限",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/isp_clean"
     },
     {
@@ -211,7 +211,7 @@
       "title_en": "Custom Electronic Shutter Sound",
       "summary": "从 /LUMIX/SHUTTER/ 加载 48 kHz 16-bit 无头 PCM (.RAW) 替换电子快门音，支持机内即时试听，关机自动还原。",
       "menu_path": "Lumen → 拍摄 → 自定义快门声",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/shutter_sound"
     },
     {
@@ -233,7 +233,7 @@
       "title_en": "LUT Plus Virtual Bank",
       "summary": "直接读取 SD 卡 LIST1–8 目录下的原始 .cube 文件并映射为原厂 LUT 槽位，突破机内 10 槽数量限制，支持快速换组与安全回退。",
       "menu_path": "Lumen → 拍摄 → LUT 扩展",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/lut_plus"
     },
     {
@@ -253,7 +253,7 @@
       "title_en": "In-Camera Color Lab",
       "summary": "机内硬件 R2Y 17³ 3D LUT 实时编辑、LTM 清晰度、8 通道 HSL、五区影调与 .cube 导出，支持 THM1 实时主题联动与触控滑块。",
       "menu_path": "Lumen → 画质 → 专业调色台",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/color_lab"
     },
     {
@@ -273,7 +273,7 @@
       "title_en": "Rangefinder EVF Framelines",
       "summary": "在 EVF/LCD 叠加旁轴动态取景框线、可调径向暗角与精准电量百分比，链式挂载 eglSwapBuffers，兼容 THM1 主题色板。",
       "menu_path": "Lumen → 显示 → 旁轴风格取景器",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/m6_evf"
     },
     {
@@ -299,7 +299,7 @@
       "title_en": "Stock ReID 6-Layer Port",
       "summary": "纯 L3 移植 S1M2E 松下原厂六层 ReID 管线，30 Hz 复用 VIP NPU 与 8-Hook AF 双通道；默认推荐与 AF_PLUS 搭配，与 REIDPLUS 自动互斥。",
       "menu_path": "Lumen → 拍摄 → 原厂重识别",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/reid_stock"
     },
     {
@@ -327,7 +327,7 @@
       "title_en": "Dual-Modal ReID & Face Library",
       "summary": "支持摇杆/触屏选人与常驻人脸库（可选配 FACE.BIN 与 CPU3 算力 WIFISRV.ELF）；与 REIDSTK 共享 VIP 队列，运行期自动互斥。",
       "menu_path": "Lumen → 拍摄 → 人物重识别 / 人脸库",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/reid_plus"
     },
     {
@@ -349,7 +349,7 @@
       "title_en": "Modular AI Focus Tracker",
       "summary": "提供 YUV 外貌重识别、模板救援与远距 ISP 裁切，适合无 REID.BIN 场景；发布 aifocus_link 供 AFOPT 联动（默认注释禁用）。",
       "menu_path": "Lumen → 拍摄 → AI 对焦增强",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/ai_focus"
     },
     {
@@ -369,7 +369,7 @@
       "title_en": "dt-Aware KF2 Closed-Loop AF",
       "summary": "dt 感知定点数双状态卡尔曼闭环追焦，降低高速运动跟焦拖尾；自动发布 af65_active 服务供 AFOPT 避让。",
       "menu_path": "Lumen → 拍摄 → KF2 闭环追焦",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/af65_kf2"
     },
     {
@@ -392,7 +392,7 @@
       "title_en": "Unified Recording & Bitrate Manager",
       "summary": "21 组全画幅 MOV 几何（XPan、CS6K 15ms、3K/2K OG、96–120p）与 8 项 300M/400M 码率及高帧抗拖影调优，支持「常用配置」一键预设。",
       "menu_path": "Lumen → 拍摄 → 视频规格与码率",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/rec_mgr"
     },
     {
@@ -414,7 +414,7 @@
       "title_en": "Zero-EEPROM USB CDC-ACM & Hot-Push",
       "summary": "零 EEPROM 写入的三态 USB 调试切换（原厂 / 串口只读 / 串口+RAM 热推），启用后可通过 WebSerial 直连 04DA:FFFE 进行版本探测与内存热推。",
       "menu_path": "Lumen → 扩展 → USB 调试与热推",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/usb_cdc",
       "bundle": "optional"
     },
@@ -435,7 +435,7 @@
       "title_en": "System Read-Only Diagnostic Dump",
       "summary": "纯 L3 只读系统诊断归档，支持 8 种模式（16M–8G DRAM、物理/逻辑/校准 NAND 与 BootROM/SRAM），含卡槽切换、全屏进度条、CRC32 清单与 RAMDLOG 诊断日志。",
       "menu_path": "Lumen → 扩展 → 系统诊断转储",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/ramdump",
       "bundle": "optional"
     },
@@ -456,7 +456,7 @@
       "title_en": "Power-Off Sensor Dust Shield",
       "summary": "零常驻钩子设计，仅在关机 PRE_FLUSH 阶段调用原厂 shutter_manager_close 闭合快门帘以在换镜头时防尘（首次安装默认关闭）。",
       "menu_path": "Lumen → 拍摄 → 关机合幕防尘",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/shutter_close"
     },
     {
@@ -476,7 +476,7 @@
       "title_en": "PDAF Priority & Z-Axis Predictor",
       "summary": "相位对焦优先抑制 DFD 抽风、提升镜头马达跟手响应与 Z 轴迎面预判；自动识别 af65_active 与 aifocus_link 协同避让。",
       "menu_path": "Lumen → 拍摄 → 相位追焦与马达",
-      "repo": "https://github.com/wynnmod/lumen-plugins",
+      "repo": "https://github.com/wynnmod/lumen",
       "path": "plugins/af_opt"
     }
   ]

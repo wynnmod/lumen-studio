@@ -15,6 +15,6 @@
   "title_en": "MP4 Lite 4K 59.94/50p",
   "summary": "解锁 59.94 Hz 与 50 Hz 各三档高帧率 MP4 (Lite) 录制规格，同时持有录制插件共享读表，须先于 PRORES 与 REC_MGR 加载。",
   "menu_path": "原厂菜单 → 录制质量 → MP4 (Lite)",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/mp4lite_4k60"
 }

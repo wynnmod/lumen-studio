@@ -17,6 +17,6 @@
   "title_en": "Modular AI Focus Tracker",
   "summary": "提供 YUV 外貌重识别、模板救援与远距 ISP 裁切，适合无 REID.BIN 场景；发布 aifocus_link 供 AFOPT 联动（默认注释禁用）。",
   "menu_path": "Lumen → 拍摄 → AI 对焦增强",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/ai_focus"
 }

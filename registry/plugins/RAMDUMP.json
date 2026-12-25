@@ -15,7 +15,7 @@
   "title_en": "System Read-Only Diagnostic Dump",
   "summary": "纯 L3 只读系统诊断归档，支持 8 种模式（16M–8G DRAM、物理/逻辑/校准 NAND 与 BootROM/SRAM），含卡槽切换、全屏进度条、CRC32 清单与 RAMDLOG 诊断日志。",
   "menu_path": "Lumen → 扩展 → 系统诊断转储",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/ramdump",
   "bundle": "optional"
 }

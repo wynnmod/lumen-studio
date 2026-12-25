@@ -15,6 +15,6 @@
   "title_en": "Flash Fast & 120Hz Refresh Boost",
   "summary": "手动闪光灯机械快门连拍提速至实测 7.30 fps（14 ms 帘幕下限、快通道、同步复用），提供取景 120Hz 升频与连拍帧率 HUD。",
   "menu_path": "Lumen → 拍摄 → 闪光提速；显示 → 连拍帧率",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/flash_fast"
 }

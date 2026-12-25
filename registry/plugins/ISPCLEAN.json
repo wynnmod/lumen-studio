@@ -15,6 +15,6 @@
   "title_en": "ISP Clean & Recording Limit",
   "summary": "30 处 ISP 降噪/锐化站点可视化调节（Safe B1 等预设），并独立控制 5.9K/6K 30 分钟录制时限解除。",
   "menu_path": "Lumen → 画质；拍摄 → 解除 6K 时限",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/isp_clean"
 }

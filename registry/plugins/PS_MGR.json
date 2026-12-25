@@ -15,6 +15,6 @@
   "title_en": "Photo Style Manager Service",
   "summary": "统一管理照片格调自定义槽位、Path B 3D LUT 独立缓存键与子插件热重载绑定；CineLike A2 与 ARRI LogC3 须在其后加载。",
   "menu_path": "无独立菜单（底层共享服务）",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/photo_style_mgr"
 }

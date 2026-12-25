@@ -15,6 +15,6 @@
   "title_en": "Rangefinder EVF Framelines",
   "summary": "在 EVF/LCD 叠加旁轴动态取景框线、可调径向暗角与精准电量百分比，链式挂载 eglSwapBuffers，兼容 THM1 主题色板。",
   "menu_path": "Lumen → 显示 → 旁轴风格取景器",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/m6_evf"
 }

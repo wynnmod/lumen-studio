@@ -15,6 +15,6 @@
   "title_en": "dt-Aware KF2 Closed-Loop AF",
   "summary": "dt 感知定点数双状态卡尔曼闭环追焦，降低高速运动跟焦拖尾；自动发布 af65_active 服务供 AFOPT 避让。",
   "menu_path": "Lumen → 拍摄 → KF2 闭环追焦",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/af65_kf2"
 }

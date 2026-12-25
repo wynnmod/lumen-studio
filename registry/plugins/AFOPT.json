@@ -15,6 +15,6 @@
   "title_en": "PDAF Priority & Z-Axis Predictor",
   "summary": "相位对焦优先抑制 DFD 抽风、提升镜头马达跟手响应与 Z 轴迎面预判；自动识别 af65_active 与 aifocus_link 协同避让。",
   "menu_path": "Lumen → 拍摄 → 相位追焦与马达",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/af_opt"
 }

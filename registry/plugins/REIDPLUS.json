@@ -23,6 +23,6 @@
   "title_en": "Dual-Modal ReID & Face Library",
   "summary": "支持摇杆/触屏选人与常驻人脸库（可选配 FACE.BIN 与 CPU3 算力 WIFISRV.ELF）；与 REIDSTK 共享 VIP 队列，运行期自动互斥。",
   "menu_path": "Lumen → 拍摄 → 人物重识别 / 人脸库",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/reid_plus"
 }

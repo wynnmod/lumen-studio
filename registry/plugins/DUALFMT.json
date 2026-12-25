@@ -15,6 +15,6 @@
   "title_en": "Dual-Card Safe Format",
   "summary": "通过 sd.session.v1 独占会话清空双槽素材，同时动态识别 active_drive 自动备份并原样还原当前启动卡的 /LUMIX 目录。",
   "menu_path": "Lumen → 扩展 → 双卡安全格式化",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/dual_format"
 }

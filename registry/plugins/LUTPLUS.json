@@ -17,6 +17,6 @@
   "title_en": "LUT Plus Virtual Bank",
   "summary": "直接读取 SD 卡 LIST1–8 目录下的原始 .cube 文件并映射为原厂 LUT 槽位，突破机内 10 槽数量限制，支持快速换组与安全回退。",
   "menu_path": "Lumen → 拍摄 → LUT 扩展",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/lut_plus"
 }

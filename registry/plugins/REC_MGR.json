@@ -18,6 +18,6 @@
   "title_en": "Unified Recording & Bitrate Manager",
   "summary": "21 组全画幅 MOV 几何（XPan、CS6K 15ms、3K/2K OG、96–120p）与 8 项 300M/400M 码率及高帧抗拖影调优，支持「常用配置」一键预设。",
   "menu_path": "Lumen → 拍摄 → 视频规格与码率",
-  "repo": "https://github.com/wynnmod/lumen-plugins",
+  "repo": "https://github.com/wynnmod/lumen",
   "path": "plugins/rec_mgr"
 }
