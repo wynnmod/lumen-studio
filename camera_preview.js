@@ -564,8 +564,8 @@ export function buildActiveLumenMenu(enabledIds, {
         type: 'info',
         icon: d?.mounts?.[0]?.icon || (d?.photoStyles?.length ? 'color' : 'chip'),
         label: `${id}.LMD`,
-        value: d?.isLiveVm ? (isZh ? '本地' : 'Local') : (isZh ? '已启用' : 'Enabled'),
-        note: formatHookProvenance(d),
+        value: d?.mounts?.length ? (isZh ? '已启用' : 'Enabled') : (isZh ? '无菜单选项' : 'No menu'),
+        note: '',
         _plugin: id,
       };
     }),
@@ -582,96 +582,49 @@ export function buildActiveLumenMenu(enabledIds, {
 export function renderMiniCameraPreview(pluginId, themeId = 1, lang = 'zh') {
   const desc = getPluginHookDescriptor(pluginId);
   const isZh = lang !== 'en';
-  if (!desc) return '';
-
-  const { surface, primaryCat } = inferPluginSurface(desc);
-  const langRows = (desc.rows?.[lang]?.length ? desc.rows[lang] : desc.rows?.zh) || [];
-  let screenHtml = '';
-  let caption = '';
-
-  if (surface === 'stock_ps' && desc.photoStyles?.length) {
-    const ps = desc.photoStyles[0];
-    const tiles = [
-      { code: 'STD.',  name: isZh ? '标准' : 'Standard', selected: false, injected: false },
-      { code: 'VLOG',  name: 'V-Log', selected: false, injected: false },
-      { code: 'CNED2', name: 'Cinelike D2', selected: false, injected: false },
-      { code: ps.logName.slice(0, 5), name: ps.title, selected: true, injected: true },
-    ];
-    screenHtml = `
-      <div class="lcd-bezel is-mini"><div class="lcd-screen">
-        <div class="cam-stock-screen">
-          <div class="cam-stock-head">
-            <span class="cam-stock-pill">PS_MGR</span>
-            <span>${isZh ? '原厂照片格调' : 'Photo Style'}</span>
-          </div>
-          <div class="cam-ps-strip" style="grid-template-columns:repeat(4, 1fr);">
-            ${tiles.map(it => `
-              <div class="cam-ps-tile ${it.selected ? 'is-sel' : ''}">
-                <div class="cam-ps-code">${esc(it.code)}</div>
-                <div class="cam-ps-name">${esc(it.name)}</div>
-                ${it.injected ? '<span class="cam-ps-tag">Lumen</span>' : ''}
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      </div></div>
-    `;
-    caption = isZh ? `原厂照片格调 · ${ps.title}` : `Photo Style · ${ps.title}`;
-  } else {
-    let heading = pluginId;
-    let rows = [];
-    let isWideTop = false;
-    let railCat = primaryCat;
-
-    if (surface === 'lumen' && desc.mounts?.length) {
-      const m = desc.mounts[0];
-      const slice = langRows.slice(m.first, Math.min(m.first + m.count, m.first + 4));
-      rows = slice.map((r, relIdx) => hydrateHookRow(r, {
-        pluginId,
-        lang,
-        rowStyle: m.styles?.[relIdx] || { icon: m.icon, layout: m.layout },
-        titleOverride: (m.count === 1 && (m.title?.[lang] || m.title?.zh)) ? (m.title[lang] || m.title.zh) : '',
-      }));
-      isWideTop = rows[0]?.type === 'segments' && rows[0]?.layout === 'wide';
-      heading = (m.title?.[lang] || m.title?.zh || desc.tabTitle || pluginId);
-      const catMeta = CAMERA_CATEGORIES.find(c => c.id === primaryCat) || CAMERA_CATEGORIES[1];
-      caption = `${isZh ? catMeta.labelZh : catMeta.labelEn} → ${heading}`;
-    } else {
-      railCat = 'extensions';
-      const svcs = desc.hooks?.servicesRegistered || [];
-      heading = `${pluginId}.LMD`;
-      rows = [
-        { type: 'info', icon: 'chip', label: isZh ? '注册服务' : 'Services', value: svcs.length ? svcs.join(', ') : (isZh ? '原厂菜单' : 'Native Menu') },
-        { type: 'info', icon: 'protect', label: isZh ? '状态' : 'Status', value: isZh ? '后台运行' : 'Active' },
-      ];
-      caption = svcs.length ? (isZh ? `后台服务 · ${svcs.join(', ')}` : `Service · ${svcs.join(', ')}`) : (isZh ? '系统扩展' : 'System Extension');
-    }
-
-    screenHtml = `
-      <div class="lm-screen" data-lm-theme="${themeId}">
-        <header class="lm-header">
-          <div class="lm-brand"><img src="assets/iris.svg" alt="">${lmWord('Lumen')}</div>
-          <div class="lm-title"><h1>${lmWord(heading)}</h1></div>
-        </header>
-        <nav class="lm-categories">
-          ${CAMERA_CATEGORIES.map(c => `
-            <button type="button" ${c.id === railCat ? 'aria-current="page"' : ''}>
-              ${lmIcon(c.lmIcon)}${lmWord(isZh ? c.labelZh : c.labelEn)}
-            </button>
-          `).join('')}
-        </nav>
-        <section class="lm-panel${isWideTop ? ' is-wide-top' : ''}" style="--rows:${Math.max(3, rows.length)};--rest-rows:${Math.max(2, rows.length - 1)}">
-          ${rows.map((r, i) => renderDesignRow(r, i, { interactive: false, compact: true })).join('')}
-        </section>
-      </div>
-    `;
+  if (!desc || !desc.mounts || desc.mounts.length === 0) {
+    return `<div class="cam-no-menu">${isZh ? '无菜单选项' : 'No menu items'}</div>`;
   }
+
+  const { primaryCat } = inferPluginSurface(desc);
+  const langRows = (desc.rows?.[lang]?.length ? desc.rows[lang] : desc.rows?.zh) || [];
+  const m = desc.mounts[0];
+  const slice = langRows.slice(m.first, Math.min(m.first + m.count, m.first + 4));
+  const rows = slice.map((r, relIdx) => hydrateHookRow(r, {
+    pluginId,
+    lang,
+    rowStyle: m.styles?.[relIdx] || { icon: m.icon, layout: m.layout },
+    titleOverride: (m.count === 1 && (m.title?.[lang] || m.title?.zh)) ? (m.title[lang] || m.title.zh) : '',
+  }));
+  const isWideTop = rows[0]?.type === 'segments' && rows[0]?.layout === 'wide';
+  const heading = (m.title?.[lang] || m.title?.zh || desc.tabTitle || pluginId);
+  const catMeta = CAMERA_CATEGORIES.find(c => c.id === primaryCat) || CAMERA_CATEGORIES[1];
+  const caption = `${isZh ? catMeta.labelZh : catMeta.labelEn} → ${heading}`;
+
+  const screenHtml = `
+    <div class="lm-screen" data-lm-theme="${themeId}">
+      <header class="lm-header">
+        <div class="lm-brand"><img src="assets/iris.svg" alt="">${lmWord('Lumen')}</div>
+        <div class="lm-title"><h1>${lmWord(heading)}</h1></div>
+      </header>
+      <nav class="lm-categories">
+        ${CAMERA_CATEGORIES.map(c => `
+          <button type="button" ${c.id === primaryCat ? 'aria-current="page"' : ''}>
+            ${lmIcon(c.lmIcon)}${lmWord(isZh ? c.labelZh : c.labelEn)}
+          </button>
+        `).join('')}
+      </nav>
+      <section class="lm-panel${isWideTop ? ' is-wide-top' : ''}" style="--rows:${Math.max(3, rows.length)};--rest-rows:${Math.max(2, rows.length - 1)}">
+        ${rows.map((r, i) => renderDesignRow(r, i, { interactive: false, compact: true })).join('')}
+      </section>
+    </div>
+  `;
 
   return `
     <div class="lcd-mini-wrap">
       ${screenHtml}
       <div class="lcd-mini-bar">
-        <span class="muted mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(formatHookProvenance(desc))}">${esc(caption)}</span>
+        <span class="muted mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(caption)}</span>
         <button class="btn-ghost" id="btn-expand-preview" type="button" style="color:var(--accent);font-weight:600;height:26px;padding:0 8px;flex-shrink:0;">全屏交互预览 ↗</button>
       </div>
     </div>
@@ -902,7 +855,7 @@ export function renderFullCameraPreview({
         <section class="lm-panel${scrollable ? ' scrollable' : ''}${isWideTop ? ' is-wide-top' : ''}"
                  style="--rows:${Math.max(3, rows.length)};--rest-rows:${Math.max(2, rows.length - 1)}">
           ${rows.length === 0 ? `
-            <div class="lm-empty">${isZh ? '该分类下暂无插件通过 osd_mount() 挂载菜单项。勾选右侧插件或拖入任意 .LMD 文件即可实时解析生成。' : 'No osd_mount() items in this category yet.'}</div>
+            <div class="lm-empty">${isZh ? '无菜单选项' : 'No menu items'}</div>
           ` : rows.map((r, i) => renderDesignRow(r, i, {
             interactive: true,
             compact: false,

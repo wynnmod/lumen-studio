@@ -1011,10 +1011,7 @@ function jumpToBatchPreview(idsIterable, presetTag = 'batch') {
     state.camActiveCat = inferPluginSurface(desc).primaryCat || 'shoot';
   } else {
     state.selectedPluginId = arr[0];
-    const desc = getPluginHookDescriptor(arr[0]);
-    const surf = inferPluginSurface(desc).surface;
-    if (surf === 'stock_ps') state.camSurface = 'stock_ps';
-    else if (surf === 'stock_rec') state.camSurface = 'stock_rec';
+    showToast('所选插件无菜单选项');
   }
   navigate('preview');
 }
@@ -1027,22 +1024,14 @@ function jumpToPluginPreview(pluginId) {
   state.activePresetTag = 'custom';
   state.camDrawer = null;
   const desc = getPluginHookDescriptor(pluginId);
-  if (desc) {
-    const { surface, primaryCat } = inferPluginSurface(desc);
-    state.camActiveCat = primaryCat || 'shoot';
-    if (surface === 'stock_ps') {
-      state.camSurface = 'stock_ps';
-      state.camActiveSubKey = null;
-    } else if (surface === 'stock_rec') {
-      state.camSurface = 'stock_rec';
-      state.camActiveSubKey = null;
-    } else if (desc.mounts?.length && desc.mounts[0].kind === 'subpage') {
-      state.camSurface = 'lumen';
-      state.camActiveSubKey = `${pluginId}:0`;
-    } else {
-      state.camSurface = 'lumen';
-      state.camActiveSubKey = null;
-    }
+  state.camSurface = 'lumen';
+  if (desc?.mounts?.length) {
+    state.camActiveCat = desc.mounts[0].category || 'extensions';
+    state.camActiveSubKey = desc.mounts[0].kind === 'subpage' ? `${pluginId}:0` : null;
+  } else {
+    state.camActiveSubKey = null;
+    const meta = pluginById.get(pluginId);
+    showToast(`${meta ? meta.nameZh : `${pluginId}.LMD`} 无菜单选项`);
   }
   navigate('preview');
 }
@@ -2209,11 +2198,12 @@ function renderPreviewInspector(pane) {
           ${getLiveRuntimeEntries().filter(e => e.isCustom).map(e => {
             const on = enabledIds.has(e.id);
             const isHl = e.id === state.selectedPluginId;
+            const hasMenu = Boolean(e.descriptor?.mounts?.length);
             return `
               <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${esc(e.id)}">
                 <div style="min-width:0;">
                   <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(e.descriptor.tabTitle || e.id)} <span class="status-dot-tag is-ok" style="margin-left:4px;">本地</span></div>
-                  <div class="mono muted" style="font-size:11px;">${esc(e.filename)}</div>
+                  <div class="mono muted" style="font-size:11px;">${esc(e.filename)}${hasMenu ? '' : ' · 无菜单选项'}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;">
                   <label class="switch" aria-label="预览启用 ${esc(e.id)}" onclick="event.stopPropagation()">
@@ -2228,11 +2218,12 @@ function renderPreviewInspector(pane) {
           ${PLUGIN_CATALOG.map(p => {
             const on = enabledIds.has(p.id);
             const isHl = p.id === state.selectedPluginId;
+            const hasMenu = Boolean(getPluginHookDescriptor(p.id)?.mounts?.length);
             return `
               <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${p.id}">
                 <div style="min-width:0;">
                   <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.nameZh)}</div>
-                  <div class="mono muted" style="font-size:11px;">${esc(p.filename)}</div>
+                  <div class="mono muted" style="font-size:11px;">${esc(p.filename)}${hasMenu ? '' : ' · 无菜单选项'}</div>
                 </div>
                 <label class="switch" aria-label="预览启用 ${esc(p.id)}" onclick="event.stopPropagation()">
                   <input type="checkbox" data-prev-check="${p.id}" ${on ? 'checked' : ''}>

@@ -1605,6 +1605,19 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   gap: 7px;
 }
 
+.cam-no-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 76px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px dashed var(--line-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-body);
+}
+
 .lcd-mini-bar {
   display: flex;
   align-items: center;
