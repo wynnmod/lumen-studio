@@ -716,6 +716,7 @@ export async function scanRealSdDirectory(rootHandle) {
         crc32: parsed.wholeCrc32 || '—',
         size: bytes.length,
         hasLmet: Boolean(parsed.lmet),
+        lmet: parsed.lmet || null,
         valid: parsed.valid,
         parsed,
         rawBytes: bytes,

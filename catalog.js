@@ -1,5 +1,8 @@
 // Lumen Studio — Catalog, Core Releases, Firmware Packages & LMET v1 Metadata Schema
-// Grounded directly in mods/README.md, mods/build.py, mods/sd_loader/core_api.h, and docs/RELEASES.md.
+// Grounded directly in compiled .LMD LMET v1 embedded metadata (via extracted_hooks.js),
+// mods/README.md, mods/build.py, mods/sd_loader/core_api.h, and docs/RELEASES.md.
+
+import { EXTRACTED_HOOKS_META, EXTRACTED_PLUGIN_HOOKS } from './extracted_hooks.js';
 
 export const LMET_SPEC_FIELDS = [
   { offset: '0x00', size: '4 B',  type: 'u32',      name: 'magic',             desc: '魔数 "LMET" (0x54454D4C)，用于 .rodata 4B 对齐快速扫描识别' },
@@ -1007,3 +1010,103 @@ export const DEMO_PROFILES = {
     installed: [],
   },
 };
+
+// ---- Hydrate Core & Plugin Catalog directly from real compiled .LMD LMET v1 blocks ----
+export function buildCatalogEntryFromLmet(lmet, binaryMeta = {}) {
+  const id = (lmet.pluginId || binaryMeta.id || 'CUSTOM').toUpperCase();
+  const filename = (binaryMeta.filename || `${id}.LMD`).toUpperCase();
+  const ver = {
+    ver: lmet.version || '1.0.0',
+    minAbi: lmet.coreAbiMin ?? 11,
+    maxAbi: lmet.coreAbiMax ?? 0,
+    size: binaryMeta.totalSize || binaryMeta.codeSize || 0,
+    bss: binaryMeta.bssSize ?? 0,
+    crc32: binaryMeta.wholeCrc32 || binaryMeta.crc32 || '00000000',
+    commit: lmet.gitCommit || '—',
+    notes: lmet.summary || '直接解析自 .LMD 内嵌 LMET v1 元数据',
+    hasLmet: true,
+  };
+  return {
+    id,
+    filename,
+    nameZh: lmet.titleZh || id,
+    nameEn: lmet.titleEn || id,
+    category: lmet.category || 'extensions',
+    role: lmet.role || 'plugin',
+    loadPriority: lmet.loadPriority ?? 40,
+    menuPath: lmet.menuPath || '无独立菜单',
+    summary: lmet.summary || '',
+    requires: Array.isArray(lmet.requires) ? [...lmet.requires] : [],
+    conflicts: Array.isArray(lmet.conflicts) ? [...lmet.conflicts] : [],
+    auxFiles: Array.isArray(lmet.auxFiles) ? [...lmet.auxFiles] : [],
+    fwReqs: Array.isArray(lmet.fwReqs) ? [...lmet.fwReqs] : [],
+    guardedSetting: Boolean(lmet.flags?.guardedSetting),
+    lockedIfDep: Boolean(lmet.flags?.lockedIfDep),
+    hotpushSafe: Boolean(lmet.flags?.hotpushSafe),
+    defaultDisabled: Boolean(lmet.flags?.defaultOff),
+    verifyTier: lmet.verifyTier || 'experimental',
+    lmetHydrated: true,
+    versions: [ver],
+  };
+}
+
+// 1. Hydrate latest LUMEN.LMD release from real compiled Core binary's LMET v1 block
+if (EXTRACTED_HOOKS_META?.coreBinary?.lmet && CORE_RELEASES.length > 0) {
+  const cb = EXTRACTED_HOOKS_META.coreBinary;
+  const cm = cb.lmet;
+  const latest = CORE_RELEASES[0];
+  latest.version = cm.version || latest.version;
+  if (cm.coreAbiProvided) latest.abiVer = cm.coreAbiProvided;
+  latest.size = cb.totalSize || latest.size;
+  latest.crc32 = cb.wholeCrc32 || latest.crc32;
+  if (cm.gitCommit) latest.commit = cm.gitCommit;
+  if (cm.summary) latest.highlights = cm.summary;
+  latest.hasLmet = true;
+}
+
+// 2. Hydrate every catalog plugin from its real compiled .LMD LMET v1 block + binary stats
+const existingIds = new Set();
+for (const entry of PLUGIN_CATALOG) {
+  existingIds.add(entry.id);
+  const ext = EXTRACTED_PLUGIN_HOOKS[entry.id];
+  const m = ext?.lmet;
+  if (!m) continue;
+  if (m.titleZh) entry.nameZh = m.titleZh;
+  if (m.titleEn) entry.nameEn = m.titleEn;
+  if (m.summary) entry.summary = m.summary;
+  if (m.category) entry.category = m.category;
+  if (m.role) entry.role = m.role;
+  if (typeof m.loadPriority === 'number') entry.loadPriority = m.loadPriority;
+  if (m.menuPath) entry.menuPath = m.menuPath;
+  if (Array.isArray(m.requires)) entry.requires = [...m.requires];
+  if (Array.isArray(m.conflicts)) entry.conflicts = [...m.conflicts];
+  if (Array.isArray(m.auxFiles)) entry.auxFiles = [...m.auxFiles];
+  if (Array.isArray(m.fwReqs)) entry.fwReqs = [...m.fwReqs];
+  if (m.verifyTier) entry.verifyTier = m.verifyTier;
+  if (m.flags) {
+    entry.guardedSetting = Boolean(m.flags.guardedSetting);
+    entry.lockedIfDep = Boolean(m.flags.lockedIfDep);
+    entry.hotpushSafe = Boolean(m.flags.hotpushSafe);
+    entry.defaultDisabled = Boolean(m.flags.defaultOff);
+  }
+  entry.lmetHydrated = true;
+  if (entry.versions?.[0]) {
+    const v0 = entry.versions[0];
+    if (m.version) v0.ver = m.version;
+    if (typeof m.coreAbiMin === 'number') v0.minAbi = m.coreAbiMin;
+    if (typeof m.coreAbiMax === 'number') v0.maxAbi = m.coreAbiMax;
+    if (ext.totalSize) v0.size = ext.totalSize;
+    if (typeof ext.bssSize === 'number') v0.bss = ext.bssSize;
+    if (ext.wholeCrc32 || ext.crc32) v0.crc32 = ext.wholeCrc32 || ext.crc32;
+    if (m.gitCommit) v0.commit = m.gitCommit;
+    v0.hasLmet = true;
+  }
+}
+
+// 3. Auto-discover any additional .LMD with LMET v1 that wasn't manually listed in PLUGIN_CATALOG
+for (const [id, ext] of Object.entries(EXTRACTED_PLUGIN_HOOKS)) {
+  if (!existingIds.has(id) && ext?.lmet) {
+    PLUGIN_CATALOG.push(buildCatalogEntryFromLmet(ext.lmet, ext));
+    existingIds.add(id);
+  }
+}

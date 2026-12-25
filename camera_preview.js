@@ -7,6 +7,7 @@
 
 import { EXTRACTED_PLUGIN_HOOKS } from './extracted_hooks.js';
 import { inspectLmdWithVm } from './lumen_vm.js';
+import { parseLmod } from './binary_inspect.js';
 import { lettering } from './assets/lettering.js';
 
 export const LUMEN_CAMERA_THEMES = [
@@ -68,14 +69,18 @@ export const OSD_ACT_SELECT     = 0x100;
 const liveRuntimeMap = new Map();
 
 export function registerLiveLmdBinary(rawBytes, filename = '', { isCustom = false } = {}) {
+  const parsedLmod = parseLmod(rawBytes, filename);
   const { vm, header, descriptor } = inspectLmdWithVm(rawBytes);
-  const id = (descriptor.id || filename.toUpperCase().replace(/\.LMD$/, '') || 'CUSTOM').toUpperCase();
+  const id = (parsedLmod.lmet?.pluginId || descriptor.id || filename.toUpperCase().replace(/\.LMD$/, '') || 'CUSTOM').toUpperCase();
+  const lmet = parsedLmod.lmet || null;
   const entry = {
     id,
     filename: filename ? filename.toUpperCase() : `${id}.LMD`,
     vm,
     header,
-    descriptor: { ...descriptor, id, isLiveVm: true, isCustom },
+    lmet,
+    parsedLmod,
+    descriptor: { ...descriptor, id, lmet, isLiveVm: true, isCustom },
     isCustom,
   };
   liveRuntimeMap.set(id, entry);
@@ -102,6 +107,7 @@ export function invokeLivePluginAction(pluginId, origRowIdx, actionKind) {
   entry.descriptor = {
     ...entry.vm.extractFullDescriptor(),
     id: entry.id,
+    lmet: entry.lmet || null,
     isLiveVm: true,
     isCustom: entry.isCustom,
   };

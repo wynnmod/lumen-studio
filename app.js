@@ -1031,7 +1031,8 @@ function jumpToPluginPreview(pluginId) {
   } else {
     state.camActiveSubKey = null;
     const meta = pluginById.get(pluginId);
-    showToast(`${meta ? meta.nameZh : `${pluginId}.LMD`} 无菜单选项`);
+    const liveTitle = desc?.lmet?.titleZh || desc?.tabTitle;
+    showToast(`${liveTitle || meta?.nameZh || `${pluginId}.LMD`} 无菜单选项`);
   }
   navigate('preview');
 }
@@ -1728,7 +1729,7 @@ function renderSdStage(container, animCls) {
                     <svg class="ic" style="width:18px;height:18px;" aria-hidden="true"><use href="#${iconId}"/></svg>
                   </div>
                   <div class="q-info">
-                    <div class="q-name">${esc(p?.nameZh || item.id)}</div>
+                    <div class="q-name">${esc(item.lmet?.titleZh || p?.nameZh || item.id)}</div>
                     <div class="q-sub">
                       <span class="mono">${esc(item.id)}.LMD</span>
                       <span>v${esc(item.ver)}</span>
@@ -2082,16 +2083,26 @@ function renderInspectorStage(container, animCls) {
           </div>
           <div class="panel-card-body">
             ${res.lmet ? `
+              <div style="margin:0 0 12px;">
+                <div style="font-size:var(--text-sub);font-weight:700;">
+                  ${esc(res.lmet.titleZh || res.lmet.pluginId)}
+                  ${res.lmet.titleEn ? `<span class="muted" style="font-weight:400;font-size:var(--text-meta);margin-left:6px;">${esc(res.lmet.titleEn)}</span>` : ''}
+                </div>
+                ${res.lmet.summary ? `<p style="margin:6px 0 0;font-size:var(--text-body);color:var(--muted);line-height:1.58;">${esc(res.lmet.summary)}</p>` : ''}
+              </div>
               <div class="sd-core-grid">
                 <div class="kv-pair"><span class="kv-k">角色与版本</span><span class="kv-v mono">${esc(res.lmet.role.toUpperCase())} · v${esc(res.lmet.version)}</span></div>
                 <div class="kv-pair"><span class="kv-k">Core ABI 契约</span><span class="kv-v mono">${res.lmet.coreAbiProvided ? `提供 ABI v${res.lmet.coreAbiProvided}` : `需 ABI v${res.lmet.coreAbiMin}${res.lmet.coreAbiMax ? '..v' + res.lmet.coreAbiMax : '+'}`}</span></div>
+                <div class="kv-pair"><span class="kv-k">机内菜单入口</span><span class="kv-v">${esc(res.lmet.menuPath || '无独立菜单')}</span></div>
+                <div class="kv-pair"><span class="kv-k">实证等级 / 分类</span><span class="kv-v mono">${esc(res.lmet.verifyTier)} · ${esc(res.lmet.category)}</span></div>
                 <div class="kv-pair"><span class="kv-k">依赖 (requires)</span><span class="kv-v mono">${res.lmet.requires.length ? esc(res.lmet.requires.join(', ')) : '无'}</span></div>
                 <div class="kv-pair"><span class="kv-k">互斥 (conflicts)</span><span class="kv-v mono">${res.lmet.conflicts.length ? esc(res.lmet.conflicts.join(', ')) : '无'}</span></div>
                 <div class="kv-pair"><span class="kv-k">固件能力需求</span><span class="kv-v mono">${res.lmet.fwReqs.length ? esc(res.lmet.fwReqs.join(', ')) : '无特殊要求'}</span></div>
+                <div class="kv-pair"><span class="kv-k">配套外部文件</span><span class="kv-v mono">${res.lmet.auxFiles.length ? esc(res.lmet.auxFiles.join(', ')) : '无'}</span></div>
                 <div class="kv-pair"><span class="kv-k">排序权重 / 提交</span><span class="kv-v mono">prio=${res.lmet.loadPriority} · ${esc(res.lmet.gitCommit)}</span></div>
+                <div class="kv-pair"><span class="kv-k">元数据 CRC32</span><span class="kv-v mono">0x${esc(res.lmet.metaCrc32)}</span></div>
               </div>
-              <p style="margin:12px 0 0;font-size:var(--text-body);"><strong>${esc(res.lmet.titleZh)}</strong> · <span class="muted">${esc(res.lmet.menuPath)}</span></p>
-            ` : `<p class="muted" style="margin:0;">该文件为早期构建，网页将自动回退至 CORE.LOG 与指纹识别。</p>`}
+            ` : `<p class="muted" style="margin:0;">该文件未嵌入 LMET v1 元数据，网页将自动回退至 CORE.LOG 与指纹识别。</p>`}
           </div>
         </div>
       ` : res && res.kind === 'upd' ? `
@@ -2199,11 +2210,13 @@ function renderPreviewInspector(pane) {
             const on = enabledIds.has(e.id);
             const isHl = e.id === state.selectedPluginId;
             const hasMenu = Boolean(e.descriptor?.mounts?.length);
+            const displayTitle = e.lmet?.titleZh || e.descriptor.tabTitle || e.id;
+            const verTag = e.lmet?.version ? ` · v${e.lmet.version}` : '';
             return `
-              <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${esc(e.id)}">
+              <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${esc(e.id)}" title="${esc(e.lmet?.summary || '')}">
                 <div style="min-width:0;">
-                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(e.descriptor.tabTitle || e.id)} <span class="status-dot-tag is-ok" style="margin-left:4px;">本地</span></div>
-                  <div class="mono muted" style="font-size:11px;">${esc(e.filename)}${hasMenu ? '' : ' · 无菜单选项'}</div>
+                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(displayTitle)} <span class="status-dot-tag is-ok" style="margin-left:4px;">本地</span></div>
+                  <div class="mono muted" style="font-size:11px;">${esc(e.filename)}${esc(verTag)}${hasMenu ? '' : ' · 无菜单选项'}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;">
                   <label class="switch" aria-label="预览启用 ${esc(e.id)}" onclick="event.stopPropagation()">

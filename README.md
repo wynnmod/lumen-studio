@@ -36,7 +36,7 @@ python3 -m http.server 4174 --bind 127.0.0.1 --directory docs/01-specs/marketpla
 - Stage-1 L1 校验 `LUMEN.LMD`：`file_len == 64 + code_size` 且 `reserved == 0`；
 - Stage-2 Core 校验 LMOD v2 插件：`file_len == 64 + code_size + reloc_count * 4` 且 `reserved[63:32] == 0`。
 
-因此，将 `struct lumen_mod_meta_v1` 放入编译产物 `.rodata` 段（受既有 LMOD 内层 CRC32 覆盖，同时自带独立 `meta_crc32` 防常量误匹配），具备三项工程优势：
+因此，将 `struct lumen_mod_meta_v1` 通过 `tools/packaging/lmet.py` 与 `tools/packaging/build_lmod.py`（自动读取各模块目录下匹配的 `meta.json` 或 `--meta` 参数）在编译期放入 `.rodata.lmet` 段（受既有 LMOD 内层 CRC32 覆盖，同时自带独立 `meta_crc32` 防常量误匹配），具备三项工程优势：
 1. **零 NAND 重刷**：不需要改动已刷入机身的 Stage-1 L1 `sd_loader`。
 2. **向后兼容旧版 Core**：旧版 ABI v8–v15 `LUMEN.LMD` 直接把 `.rodata` 当作常规只读数据加载，无任何兼容性破坏。
 3. **单文件自描述**：哪怕用户手工拷入单枚 `.LMD` 且无任何 JSON 伴生文件，网页市场与机内管理器都能在 `< 1 ms` 内解析其完整身份、版本、依赖与互斥信息。
