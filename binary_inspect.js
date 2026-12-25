@@ -718,6 +718,7 @@ export async function scanRealSdDirectory(rootHandle) {
         hasLmet: Boolean(parsed.lmet),
         valid: parsed.valid,
         parsed,
+        rawBytes: bytes,
       });
     }
     installed.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));

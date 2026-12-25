@@ -39,8 +39,17 @@ import {
 
 import {
   LUMEN_CAMERA_THEMES,
-  PLUGIN_UI_MODELS,
+  OSD_ACT_RESET,
+  OSD_ACT_SELECT,
+  OSD_ACT_TOGGLE,
   buildActiveLumenMenu,
+  clearLiveRuntimeEntry,
+  formatHookProvenance,
+  getLiveRuntimeEntries,
+  getPluginHookDescriptor,
+  inferPluginSurface,
+  invokeLivePluginAction,
+  registerLiveLmdBinary,
   renderFullCameraPreview,
   renderMiniCameraPreview,
 } from './camera_preview.js';
@@ -98,6 +107,7 @@ const state = {
 
   // In-Camera Lumen Preview & Batch Selection State
   camThemeId: 2, // 信号橙灰 Slate Orange
+  camLang: 'zh', // 'zh' | 'en' (live toggles plugin get_item() language!)
   camActiveCat: 'shoot',
   camActiveSubKey: null,
   camSurface: 'lumen', // 'lumen' | 'liveview' | 'stock_ps' | 'stock_rec'
@@ -799,7 +809,7 @@ function renderStageBar() {
   const updatables = getUpdatablePlugins();
   const titles = {
     market: '探索插件',
-    preview: 'Lumen 机内界面预览',
+    preview: '机内预览',
     sd: 'SD 卡与启动队列',
     firmware: 'SD 固件刷写',
     inspector: 'LMET 二进制检测器',
@@ -818,10 +828,10 @@ function renderStageBar() {
   } else if (state.view === 'preview') {
     contextualControls = `
       <div class="segmented desktop-seg" role="tablist" aria-label="相机画面模式">
-        <button class="seg-btn ${state.camSurface === 'lumen' ? 'is-active' : ''}" data-cam-surf="lumen" type="button">Lumen 菜单</button>
-        <button class="seg-btn ${state.camSurface === 'liveview' ? 'is-active' : ''}" data-cam-surf="liveview" type="button">取景器叠加</button>
+        <button class="seg-btn ${state.camSurface === 'lumen' ? 'is-active' : ''}" data-cam-surf="lumen" type="button">Lumen</button>
+        <button class="seg-btn ${state.camSurface === 'liveview' ? 'is-active' : ''}" data-cam-surf="liveview" type="button">取景器</button>
         <button class="seg-btn ${state.camSurface === 'stock_ps' ? 'is-active' : ''}" data-cam-surf="stock_ps" type="button">照片格调</button>
-        <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" data-cam-surf="stock_rec" type="button">录制质量</button>
+        <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" data-cam-surf="stock_rec" type="button">钩子表</button>
       </div>
     `;
   } else if (state.view === 'sd') {
@@ -877,6 +887,12 @@ function renderStageBar() {
 
   bar.querySelectorAll('[data-cam-surf]').forEach(b => b.addEventListener('click', () => {
     state.camSurface = b.dataset.camSurf;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderApp();
+  }));
+  bar.querySelectorAll('[data-cam-lang]').forEach(b => b.addEventListener('click', () => {
+    state.camLang = b.dataset.camLang;
     state.camDrawer = null;
     state.shouldAnimateStage = false;
     renderApp();
@@ -966,11 +982,14 @@ const PREVIEW_BUNDLES = {
 };
 
 function getPreviewEnabledIds() {
+  const customLiveIds = getLiveRuntimeEntries().filter(e => e.isCustom).map(e => e.id);
+  const allOrder = [...PLUGIN_CATALOG.map(p => p.id), ...customLiveIds.filter(id => !pluginById.has(id))];
   if (state.previewCustomIds) {
-    return PLUGIN_CATALOG.map(p => p.id).filter(id => state.previewCustomIds.has(id));
+    return allOrder.filter(id => state.previewCustomIds.has(id));
   }
   const ids = new Set(state.device.installed.filter(x => x.enabled).map(x => x.id));
-  return PLUGIN_CATALOG.map(p => p.id).filter(id => ids.has(id));
+  customLiveIds.forEach(id => ids.add(id));
+  return allOrder.filter(id => ids.has(id));
 }
 
 function jumpToBatchPreview(idsIterable, presetTag = 'batch') {
@@ -984,15 +1003,17 @@ function jumpToBatchPreview(idsIterable, presetTag = 'batch') {
   state.camDrawer = null;
   state.camActiveSubKey = null;
   state.camSurface = 'lumen';
-  const firstWithMenu = arr.find(id => PLUGIN_UI_MODELS[id]?.mounts?.length);
+  const firstWithMenu = arr.find(id => (getPluginHookDescriptor(id)?.mounts?.length || 0) > 0);
   if (firstWithMenu) {
     state.selectedPluginId = firstWithMenu;
-    state.camActiveCat = PLUGIN_UI_MODELS[firstWithMenu].primaryCat || 'shoot';
+    const desc = getPluginHookDescriptor(firstWithMenu);
+    state.camActiveCat = inferPluginSurface(desc).primaryCat || 'shoot';
   } else {
     state.selectedPluginId = arr[0];
-    const m = PLUGIN_UI_MODELS[arr[0]];
-    if (m?.surface === 'stock_ps') state.camSurface = 'stock_ps';
-    else if (m?.surface === 'stock_rec') state.camSurface = 'stock_rec';
+    const desc = getPluginHookDescriptor(arr[0]);
+    const surf = inferPluginSurface(desc).surface;
+    if (surf === 'stock_ps') state.camSurface = 'stock_ps';
+    else if (surf === 'stock_rec') state.camSurface = 'stock_rec';
   }
   navigate('preview');
 }
@@ -1004,16 +1025,17 @@ function jumpToPluginPreview(pluginId) {
   state.previewCustomIds = base;
   state.activePresetTag = 'custom';
   state.camDrawer = null;
-  const model = PLUGIN_UI_MODELS[pluginId];
-  if (model) {
-    state.camActiveCat = model.primaryCat || 'shoot';
-    if (model.surface === 'stock_ps') {
+  const desc = getPluginHookDescriptor(pluginId);
+  if (desc) {
+    const { surface, primaryCat } = inferPluginSurface(desc);
+    state.camActiveCat = primaryCat || 'shoot';
+    if (surface === 'stock_ps') {
       state.camSurface = 'stock_ps';
       state.camActiveSubKey = null;
-    } else if (model.surface === 'stock_rec') {
+    } else if (surface === 'stock_rec') {
       state.camSurface = 'stock_rec';
       state.camActiveSubKey = null;
-    } else if (model.mounts?.length && model.mounts[0].kind === 'subpage') {
+    } else if (desc.mounts?.length && desc.mounts[0].kind === 'subpage') {
       state.camSurface = 'lumen';
       state.camActiveSubKey = `${pluginId}:0`;
     } else {
@@ -1022,6 +1044,25 @@ function jumpToPluginPreview(pluginId) {
     }
   }
   navigate('preview');
+}
+
+async function loadDroppedLmdIntoPreview(file) {
+  if (!file) return;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const parsed = parseLmod(bytes, file.name);
+    if (!parsed.valid) {
+      showToast(`无法解析 ${file.name}：${parsed.error || '非有效 LMOD 二进制'}`);
+      return;
+    }
+    const stem = (parsed.header?.modName || file.name.replace(/\.LMD$/i, '')).toUpperCase();
+    const isCustom = !pluginById.has(stem);
+    const entry = registerLiveLmdBinary(bytes, file.name, { isCustom });
+    showToast(`AArch64 VM 已实时解析 ${entry.filename}：${formatHookProvenance(entry.descriptor)}`);
+    jumpToPluginPreview(entry.id);
+  } catch (err) {
+    showToast(`解析 .LMD 失败：${err.message || err}`);
+  }
 }
 
 async function installBatchPlugins(idsIterable) {
@@ -1141,35 +1182,44 @@ async function installBatchPlugins(idsIterable) {
   });
 }
 
-// ---- Stage View 1.5: Full Interactive S5M2 3:2 Camera Emulator ----
+// ---- Stage View 1.5: Full Interactive S5M2 3:2 Camera Emulator (100% Hook-Driven) ----
 function renderPreviewStage(container, animCls) {
   const enabledIds = getPreviewEnabledIds();
   const installedEnabledIds = state.device.installed.filter(x => x.enabled).map(x => x.id);
-  const notYetOnCard = enabledIds.filter(id => !installedEnabledIds.includes(id));
+  const notYetOnCard = enabledIds.filter(id => pluginById.has(id) && !installedEnabledIds.includes(id));
+  const liveCount = getLiveRuntimeEntries().length;
 
   container.innerHTML = `
-    <div class="${animCls}">
+    <div class="${animCls}" id="preview-drop-root">
       <!-- Mobile Camera Screen Switcher -->
       <div class="mobile-cat-bar">
         <div class="segmented" style="width:100%;justify-content:space-between;">
           <button class="seg-btn ${state.camSurface === 'lumen' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="lumen" type="button">Lumen</button>
           <button class="seg-btn ${state.camSurface === 'liveview' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="liveview" type="button">取景器</button>
           <button class="seg-btn ${state.camSurface === 'stock_ps' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="stock_ps" type="button">格调</button>
-          <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="stock_rec" type="button">录制</button>
+          <button class="seg-btn ${state.camSurface === 'stock_rec' ? 'is-active' : ''}" style="flex:1;" data-mcam-surf="stock_rec" type="button">钩子</button>
         </div>
       </div>
 
-      <div class="banner-strip" style="margin-bottom:16px;">
+      <div class="banner-strip is-ok" style="margin-bottom:16px;">
         <div class="banner-left">
-          <svg class="ic tone-accent" aria-hidden="true"><use href="#ic-camera"/></svg>
+          <svg class="ic tone-ok" aria-hidden="true"><use href="#ic-chip"/></svg>
           <span>
-            正在交互预览 <strong>${enabledIds.length} 枚插件组合</strong> 的机内效果
-            ${notYetOnCard.length ? `<span class="tone-warn" style="margin-left:6px;">含 ${notYetOnCard.length} 枚试装新增项（屏幕中标「新」）</span>` : `<span class="tone-ok" style="margin-left:6px;">与当前 SD 卡启用集合一致</span>`}
+            <strong>零硬编码钩子解析</strong>：由 <span class="mono">LumenCoreVM</span> 解析各插件 <span class="mono">osd_register_page</span> / <span class="mono">osd_mount</span> / <span class="mono">ps_mgr</span> 注册勾子自动生成（<strong>${enabledIds.length}</strong> 模块${liveCount ? ` · 含 ${liveCount} 实时 VM` : ''}）
           </span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn-secondary btn-sm insp-close-mobile" id="prev-open-drawer-mobile" type="button">勾选插件与主题</button>
-          ${notYetOnCard.length ? `<button class="btn-primary btn-sm" id="prev-install-batch" type="button">批量写入这 ${enabledIds.length} 枚插件</button>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <div class="segmented" role="tablist" aria-label="机内语言">
+            <button class="seg-btn ${state.camLang === 'zh' ? 'is-active' : ''}" data-cam-lang="zh" type="button">中</button>
+            <button class="seg-btn ${state.camLang === 'en' ? 'is-active' : ''}" data-cam-lang="en" type="button">EN</button>
+          </div>
+          <label class="btn-secondary btn-sm" style="cursor:pointer;" title="拖入或选择任意编译后的 .LMD 插件，直接在浏览器 AArch64 VM 运行其菜单钩子">
+            <svg class="ic" aria-hidden="true"><use href="#ic-upload"/></svg>
+            <span>载入任意 .LMD 实时解析</span>
+            <input type="file" id="prev-lmd-input" accept=".lmd,.LMD" hidden>
+          </label>
+          <button class="btn-secondary btn-sm insp-close-mobile" id="prev-open-drawer-mobile" type="button">勾选与主题</button>
+          ${notYetOnCard.length ? `<button class="btn-primary btn-sm" id="prev-install-batch" type="button">批量写入 ${enabledIds.filter(id => pluginById.has(id)).length} 枚插件</button>` : ''}
         </div>
       </div>
 
@@ -1179,6 +1229,7 @@ function renderPreviewStage(container, animCls) {
           installedEnabledIds,
           highlightPluginId: state.selectedPluginId,
           themeId: state.camThemeId,
+          lang: state.camLang,
           activeCat: state.camActiveCat,
           activeSubKey: state.camActiveSubKey,
           previewSurface: state.camSurface,
@@ -1187,14 +1238,34 @@ function renderPreviewStage(container, animCls) {
         })}
       </div>
 
-      <p class="muted" style="text-align:center;font-size:var(--text-meta);margin:14px auto 0;max-width:70ch;">
-        可直接点击上方 3:2 相机屏幕内的左侧四分类、子页入口、拨动开关与右侧滑出抽屉；切换顶栏可同时查看「取景器叠加」「原厂照片格调」与「原厂录制质量」的联合注入效果。
+      <p class="muted" style="text-align:center;font-size:var(--text-meta);margin:14px auto 0;max-width:74ch;">
+        可直接点击 3:2 相机屏幕内的四分类、子页、拨动开关、多行选项抽屉与「DISP 重置」，也可直接将电脑上的任意 <span class="mono">.LMD</span> 插件拖入此处——浏览器内建 AArch64 VM 将实时执行其 <span class="mono">mod_main</span> / <span class="mono">get_item</span> / <span class="mono">on_action</span> 钩子，天然适配任意新插件。
       </p>
     </div>
   `;
 
+  // Drag & drop ANY .LMD binary directly onto the preview canvas!
+  const dropRoot = document.getElementById('preview-drop-root');
+  dropRoot?.addEventListener('dragover', (e) => { e.preventDefault(); dropRoot.classList.add('cam-drop-active'); });
+  dropRoot?.addEventListener('dragleave', () => dropRoot.classList.remove('cam-drop-active'));
+  dropRoot?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropRoot.classList.remove('cam-drop-active');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) loadDroppedLmdIntoPreview(file);
+  });
+  document.getElementById('prev-lmd-input')?.addEventListener('change', (e) => {
+    loadDroppedLmdIntoPreview(e.target.files?.[0]);
+  });
+
   container.querySelectorAll('[data-mcam-surf]').forEach(b => b.addEventListener('click', () => {
     state.camSurface = b.dataset.mcamSurf;
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderApp();
+  }));
+  container.querySelectorAll('[data-cam-lang]').forEach(b => b.addEventListener('click', () => {
+    state.camLang = b.dataset.camLang;
     state.camDrawer = null;
     state.shouldAnimateStage = false;
     renderApp();
@@ -1203,13 +1274,20 @@ function renderPreviewStage(container, animCls) {
   document.getElementById('prev-open-drawer-mobile')?.addEventListener('click', openMobileInspector);
 
   document.getElementById('prev-install-batch')?.addEventListener('click', () => {
-    installBatchPlugins(enabledIds);
+    installBatchPlugins(enabledIds.filter(id => pluginById.has(id)));
   });
 
-  // Wire all interactive elements inside the 3:2 S5M2 LCD screen
+  // Wire all interactive elements inside the 3:2 S5M2 LCD screen (with live AArch64 VM on_action support!)
   const mount = document.getElementById('full-cam-mount');
-  const { byCat, subpages } = buildActiveLumenMenu(enabledIds, state.selectedPluginId);
-  const curRows = state.camActiveSubKey ? (subpages[state.camActiveSubKey]?.rows || []) : (byCat[state.camActiveCat] || []);
+  const installedSet = new Set(installedEnabledIds);
+  const { byCat, subpages } = buildActiveLumenMenu(enabledIds, {
+    highlightPluginId: state.selectedPluginId,
+    installedSet,
+    lang: state.camLang,
+    overrides: state.camOverrides,
+  });
+  const curSub = state.camActiveSubKey ? subpages[state.camActiveSubKey] : null;
+  const curRows = curSub ? (curSub.rows || []) : (byCat[state.camActiveCat] || []);
 
   mount.querySelectorAll('[data-cam-cat]').forEach(btn => btn.addEventListener('click', () => {
     state.camActiveCat = btn.dataset.camCat;
@@ -1226,6 +1304,21 @@ function renderPreviewStage(container, animCls) {
     renderStageContent();
   });
 
+  mount.querySelector('[data-cam-reset-sub]')?.addEventListener('click', () => {
+    if (!curSub) return;
+    const res = invokeLivePluginAction(curSub.pluginId, 0, OSD_ACT_RESET);
+    if (!res.live) {
+      const pfx = `${curSub.pluginId}:row:`;
+      for (const k of Object.keys(state.camOverrides)) {
+        if (k.startsWith(pfx)) delete state.camOverrides[k];
+      }
+    }
+    state.camDrawer = null;
+    state.shouldAnimateStage = false;
+    renderStageContent();
+    showToast(`${curSub.title} 已执行 DISP 重置${res.live ? ' (AArch64 VM 实时回调)' : ''}`);
+  });
+
   mount.querySelectorAll('[data-cam-open-sub]').forEach(el => el.addEventListener('click', () => {
     state.camActiveSubKey = el.dataset.camOpenSub;
     state.camDrawer = null;
@@ -1236,9 +1329,12 @@ function renderPreviewStage(container, animCls) {
   mount.querySelectorAll('[data-cam-toggle]').forEach(el => el.addEventListener('click', (e) => {
     e.stopPropagation();
     const idx = Number(el.dataset.camToggle);
-    const key = `${state.camActiveSubKey || state.camActiveCat}:${idx}`;
-    const orig = curRows[idx]?.on ?? false;
-    state.camOverrides[key] = !(key in state.camOverrides ? state.camOverrides[key] : orig);
+    const row = curRows[idx];
+    if (!row) return;
+    const liveRes = invokeLivePluginAction(row._plugin, row.origIdx, OSD_ACT_TOGGLE);
+    if (!liveRes.live && row.overrideKey) {
+      state.camOverrides[row.overrideKey] = !row.on;
+    }
     state.shouldAnimateStage = false;
     renderStageContent();
   }));
@@ -1246,19 +1342,32 @@ function renderPreviewStage(container, animCls) {
   mount.querySelectorAll('[data-cam-seg]').forEach(el => el.addEventListener('click', (e) => {
     e.stopPropagation();
     const [idxStr, optStr] = el.dataset.camSeg.split(':');
-    const key = `${state.camActiveSubKey || state.camActiveCat}:${idxStr}`;
-    state.camOverrides[key] = Number(optStr);
+    const row = curRows[Number(idxStr)];
+    const optIdx = Number(optStr);
+    if (!row) return;
+    const liveRes = invokeLivePluginAction(row._plugin, row.origIdx, OSD_ACT_SELECT + optIdx);
+    if (!liveRes.live && row.overrideKey) {
+      state.camOverrides[row.overrideKey] = optIdx;
+    }
     state.shouldAnimateStage = false;
     renderStageContent();
+  }));
+
+  mount.querySelectorAll('[data-cam-action]').forEach(el => el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const row = curRows[Number(el.dataset.camAction)];
+    if (!row) return;
+    const liveRes = invokeLivePluginAction(row._plugin, row.origIdx, OSD_ACT_TOGGLE);
+    state.shouldAnimateStage = false;
+    renderStageContent();
+    showToast(`已触发动作行「${row.label}」${liveRes.live ? ` (VM on_action rc=${liveRes.rc})` : ''}`);
   }));
 
   mount.querySelectorAll('[data-cam-open-drawer]').forEach(el => el.addEventListener('click', () => {
     const idx = Number(el.dataset.camOpenDrawer);
     const row = curRows[idx];
     if (!row?.drawer) return;
-    const key = `${state.camActiveSubKey || state.camActiveCat}:${idx}`;
-    const current = (key in state.camOverrides) ? state.camOverrides[key] : row.value;
-    state.camDrawer = { title: row.label, options: row.drawer, current, rowIdx: idx };
+    state.camDrawer = { title: row.label, options: row.drawer, currentIdx: row.currentOption ?? 0, rowIdx: idx };
     state.shouldAnimateStage = false;
     renderStageContent();
   }));
@@ -1270,16 +1379,19 @@ function renderPreviewStage(container, animCls) {
   }));
 
   mount.querySelectorAll('[data-cam-pick-drawer]').forEach(el => el.addEventListener('click', () => {
-    const raw = el.dataset.camPickDrawer;
-    const sep = raw.indexOf(':');
-    const idx = raw.slice(0, sep);
-    const val = raw.slice(sep + 1);
-    const key = `${state.camActiveSubKey || state.camActiveCat}:${idx}`;
-    state.camOverrides[key] = val;
+    const [idxStr, optStr] = el.dataset.camPickDrawer.split(':');
+    const row = curRows[Number(idxStr)];
+    const optIdx = Number(optStr);
+    if (!row) return;
+    const liveRes = invokeLivePluginAction(row._plugin, row.origIdx, OSD_ACT_SELECT + optIdx);
+    if (!liveRes.live && row.overrideKey) {
+      state.camOverrides[row.overrideKey] = optIdx;
+    }
+    const chosenLabel = (row.options?.[optIdx] || '').split('\n')[0];
     state.camDrawer = null;
     state.shouldAnimateStage = false;
     renderStageContent();
-    showToast(`机内预览已应用：${val}`);
+    showToast(`已选择：${chosenLabel}${liveRes.live ? ' (AArch64 VM 实机执行)' : ''}`);
   }));
 }
 
@@ -2078,18 +2190,39 @@ function renderPreviewInspector(pane) {
 
       <div class="insp-block">
         <div style="display:flex;align-items:center;justify-content:space-between;">
-          <h4 class="insp-block-title">自由批量勾选（已启用 ${enabledList.length} / ${PLUGIN_CATALOG.length}）</h4>
+          <h4 class="insp-block-title">自由批量勾选（已启用 ${enabledList.length} 枚）</h4>
           <button class="btn-ghost" id="prev-select-all" type="button" style="height:24px;padding:0 6px;">全选</button>
         </div>
         <div class="preview-check-list">
+          ${getLiveRuntimeEntries().filter(e => e.isCustom).map(e => {
+            const on = enabledIds.has(e.id);
+            const isHl = e.id === state.selectedPluginId;
+            return `
+              <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${esc(e.id)}">
+                <div style="min-width:0;">
+                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(e.descriptor.tabTitle || e.id)} <span class="status-dot-tag is-ok" style="margin-left:4px;">自定义 VM</span></div>
+                  <div class="mono muted" style="font-size:11px;">${esc(e.filename)} · ${e.descriptor.mounts.length} 挂载</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <label class="switch" aria-label="预览启用 ${esc(e.id)}" onclick="event.stopPropagation()">
+                    <input type="checkbox" data-prev-check="${esc(e.id)}" ${on ? 'checked' : ''}>
+                    <span class="switch-track"></span>
+                  </label>
+                  <button class="icon-btn" data-remove-custom="${esc(e.id)}" type="button" title="移除" onclick="event.stopPropagation()"><svg class="ic"><use href="#ic-close"/></svg></button>
+                </div>
+              </div>
+            `;
+          }).join('')}
           ${PLUGIN_CATALOG.map(p => {
             const on = enabledIds.has(p.id);
             const isHl = p.id === state.selectedPluginId;
+            const hd = getPluginHookDescriptor(p.id);
+            const hookTag = hd?.mounts?.length ? `osd_mount(${hd.mounts.length})` : (hd?.photoStyles?.length ? 'ps_mgr' : (hd?.hooks?.servicesRegistered?.length ? 'service' : 'stock'));
             return `
               <div class="preview-check-row ${isHl ? 'is-hl' : ''}" data-prev-jump="${p.id}">
                 <div style="min-width:0;">
                   <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.nameZh)}</div>
-                  <div class="mono muted" style="font-size:11.5px;">${esc(p.filename)}</div>
+                  <div class="mono muted" style="font-size:11px;">${esc(p.filename)} · ${esc(hd?.isLiveVm ? 'LIVE VM' : hookTag)}</div>
                 </div>
                 <label class="switch" aria-label="预览启用 ${esc(p.id)}" onclick="event.stopPropagation()">
                   <input type="checkbox" data-prev-check="${p.id}" ${on ? 'checked' : ''}>
@@ -2176,8 +2309,16 @@ function renderPreviewInspector(pane) {
     renderApp();
   }));
 
+  pane.querySelectorAll('[data-remove-custom]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.removeCustom;
+    clearLiveRuntimeEntry(id);
+    state.previewCustomIds?.delete(id);
+    state.shouldAnimateStage = false;
+    renderApp();
+  }));
+
   pane.querySelector('#prev-commit-sd')?.addEventListener('click', () => {
-    installBatchPlugins(enabledList);
+    installBatchPlugins(enabledList.filter(id => pluginById.has(id)));
   });
 }
 
@@ -2212,8 +2353,8 @@ function renderMarketInspector(pane) {
 
       <!-- Live 3:2 S5M2 Camera Screen Preview for the Selected Plugin -->
       <div class="insp-block" style="padding-top:12px;">
-        <h4 class="insp-block-title">启用后机内 Lumen 画面预览</h4>
-        ${renderMiniCameraPreview(p.id, state.camThemeId)}
+        <h4 class="insp-block-title">由插件 Core 钩子生成的机内画面预览</h4>
+        ${renderMiniCameraPreview(p.id, state.camThemeId, state.camLang)}
       </div>
 
       <div class="insp-block">
@@ -2312,13 +2453,13 @@ function renderSdInspector(pane) {
     </div>
 
     <div class="insp-scroll insp-enter">
-      ${state.sdSelectedId && PLUGIN_UI_MODELS[state.sdSelectedId] ? `
+      ${state.sdSelectedId && getPluginHookDescriptor(state.sdSelectedId) ? `
         <div>
-          <div class="insp-block-title" style="margin-bottom:8px;">已选中插件机内画面（${esc(state.sdSelectedId)}.LMD）</div>
-          ${renderMiniCameraPreview(state.sdSelectedId, state.camThemeId)}
+          <div class="insp-block-title" style="margin-bottom:8px;">已选中插件钩子画面（${esc(state.sdSelectedId)}.LMD）</div>
+          ${renderMiniCameraPreview(state.sdSelectedId, state.camThemeId, state.camLang)}
         </div>
       ` : ''}
-      <div class="${state.sdSelectedId && PLUGIN_UI_MODELS[state.sdSelectedId] ? 'insp-block' : ''}">
+      <div class="${state.sdSelectedId && getPluginHookDescriptor(state.sdSelectedId) ? 'insp-block' : ''}">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
           <span class="insp-block-title">/LUMIX/MODS/LIST.TXT 实时输出</span>
           <button class="btn-ghost" id="insp-dl-list" type="button">下载</button>
@@ -2477,6 +2618,12 @@ function renderBinaryInspectorPane(pane) {
     </div>
 
     <div class="insp-footer">
+      ${res?.kind === 'lmod' && state.inspectedBytes && res.header?.modName !== 'LUMEN' ? `
+        <button class="btn-secondary btn-sm btn-full" id="insp-run-vm-preview" type="button">
+          <svg class="ic" aria-hidden="true"><use href="#ic-camera"/></svg>
+          <span>在 3:2 机内预览中用 AArch64 VM 实时运行</span>
+        </button>
+      ` : ''}
       <button class="btn-primary btn-full" id="insp-dl-sample" type="button" ${state.inspectedBytes ? '' : 'disabled'}>
         <svg class="ic" aria-hidden="true"><use href="#ic-download"/></svg>
         <span>下载当前样本 ${res?.filename ? esc(res.filename) : ''}</span>
@@ -2485,6 +2632,13 @@ function renderBinaryInspectorPane(pane) {
   `;
 
   pane.querySelector('#insp-close-btn')?.addEventListener('click', closeMobileInspector);
+  pane.querySelector('#insp-run-vm-preview')?.addEventListener('click', () => {
+    if (!state.inspectedBytes || !res?.filename) return;
+    const stem = (res.header?.modName || res.filename.replace(/\.LMD$/i, '')).toUpperCase();
+    const entry = registerLiveLmdBinary(state.inspectedBytes, res.filename, { isCustom: !pluginById.has(stem) });
+    showToast(`VM 实时解析 ${entry.filename}：${formatHookProvenance(entry.descriptor)}`);
+    jumpToPluginPreview(entry.id);
+  });
   pane.querySelector('#insp-dl-sample')?.addEventListener('click', () => {
     if (state.inspectedBytes && res?.filename) {
       downloadBytes(state.inspectedBytes, res.filename);
@@ -2636,8 +2790,19 @@ function openConnModal() {
       const scanned = await openRealSdDirectory();
       state.realRootHandle = scanned.rootHandle;
       state.device = scanned;
+      // Feed every real /LUMIX/MODS/*.LMD binary directly into LumenCoreVM so the preview
+      // dynamically renders the user's exact SD card plugins (including custom third-party ones)!
+      let vmLoaded = 0;
+      for (const it of (scanned.installed || [])) {
+        if (it.rawBytes && it.valid) {
+          try {
+            registerLiveLmdBinary(it.rawBytes, `${it.id}.LMD`, { isCustom: !pluginById.has(it.id) });
+            vmLoaded++;
+          } catch {}
+        }
+      }
       modal.close();
-      showToast(`已挂载 ${scanned.rootHandle.name}`);
+      showToast(`已挂载 ${scanned.rootHandle.name}${vmLoaded ? ` · VM 实时解析了 ${vmLoaded} 枚卡上 .LMD 菜单钩子` : ''}`);
       renderApp();
     } catch (err) {
       if (err.name !== 'AbortError') showToast(err.message || '打开目录失败');
